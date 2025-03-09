@@ -15,3 +15,11 @@ Utilities/can_moni/build_no.h
 Utilities/can_test/build_no.h
 Utilities/can_send/build_no.h
 Utilities/can_port/build_no.h
+*.json
+*.xml
+*.log
+*.dat
+*.trc
+*.csv
+*.pdf
+*.bak
