@@ -4,7 +4,7 @@
 //  Wrapper for libPCBUSB
 //
 //  Created by Uwe Vogt on 18.08.13.
-//  Copyright (c) 2013-2025 UV Software. All rights reserved.
+//  Copyright (c) 2013-2026 UV Software. All rights reserved.
 //
 //  This file is dual-licensed under the BSD 2-Clause "Simplified" License
 //  and under the GNU General Public License v2.0 (or any later version). You can
@@ -84,7 +84,7 @@
 #include <errno.h>
 #include <string.h>
 
-typedef TPCANStatus (*CAN_Initialize_t)(TPCANHandle Channel, TPCANBaudrate Btr0Btr1, TPCANType HwType, DWORD IOPort, WORD Interrupt);
+typedef TPCANStatus (*CAN_Initialize_t)(TPCANHandle Channel, TPCANBaudrate Btr0Btr1, BYTE deprecated1, DWORD deprecated2, WORD deprecated3);
 typedef TPCANStatus (*CAN_Uninitialize_t)(TPCANHandle Channel);
 typedef TPCANStatus (*CAN_Reset_t)(TPCANHandle Channel);
 typedef TPCANStatus (*CAN_GetStatus_t)(TPCANHandle Channel);
@@ -174,11 +174,11 @@ err:
     return -1;
 }
 
-TPCANStatus CAN_Initialize(TPCANHandle Channel, TPCANBaudrate Btr0Btr1, TPCANType HwType, DWORD IOPort, WORD Interrupt) {
+TPCANStatus CAN_Initialize(TPCANHandle Channel, TPCANBaudrate Btr0Btr1, BYTE deprecated1, DWORD deprecated2, WORD deprecated3) {
     if (LoadLibrary() != 0)
         return PCAN_ERROR_NODRIVER;
     if (fpCAN_Initialize)
-        return fpCAN_Initialize(Channel, Btr0Btr1, HwType, IOPort, Interrupt);
+        return fpCAN_Initialize(Channel, Btr0Btr1, deprecated1, deprecated2, deprecated3);
     else
         return PCAN_ERROR_UNKNOWN;
 }
