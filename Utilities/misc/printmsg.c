@@ -4,7 +4,7 @@
  *
  *  purpose   :  Print CAN Messages (Monitor)
  *
- *  copyright :  (C) 2019, UV Software, Berlin
+ *  copyright :  (C) 2019,2026 UV Software, Berlin
  *
  *  compiler  :  Microsoft Visual C/C++ Compiler
  *               Apple LLVM Compiler (clang)
@@ -25,9 +25,9 @@
  *
  *  @brief       Print CAN Messages (Monitor)
  *
- *  @author      $Author: neptune $
+ *  @author      $Author: eris $
  *
- *  @version     $Rev: 589 $
+ *  @version     $Rev: 1629 $
  *
  *  @addtogroup  print_msg
  *  @{
@@ -52,7 +52,7 @@
  */
 
 #ifndef MSG_PRINT_USEC
-#define MSG_PRINT_USEC  0
+#define MSG_PRINT_USEC  0  /* only for debugging */
 #endif
 
 /*  -----------  defines  ------------------------------------------------
@@ -78,14 +78,20 @@ void msg_print_id(FILE *stream, unsigned long id, int rtr, int ext, unsigned cha
 {
     switch (mode) {
     case MSG_MODE_DEC:
-        fprintf(stream, "%-4lu ", id);
+        fprintf(stream, "%-9lu ", id);
         break;
     case MSG_MODE_OCT:
-        fprintf(stream, "\\%04lo ", id);
+        if (ext)
+            fprintf(stream, "\\%010lo ", id);
+        else
+            fprintf(stream, "\\%04lo       ", id);
         break;
     case MSG_MODE_HEX:
     default:
-        fprintf(stream, "%03lX ", id);
+        if (ext)
+            fprintf(stream, "%08lX ", id);
+        else
+            fprintf(stream, "%03lX      ", id);
         break;
     }
     fprintf(stream, "%c%c [%u]  ",
@@ -98,16 +104,16 @@ void msg_print_indent(FILE *stream, const char *prefix, int mode)
 {
     switch(mode) {
         case MSG_MODE_DEC:
-            /* format DEC:  "  HH:MM:SS.xxxx  DDDD XR [DD]  " */
-            fprintf(stream, "%s                             ", prefix);
+            /* format DEC:  "  HH:MM:SS.xxxx  DDDDDDDDD XR [DD]  " */
+            fprintf(stream, "%s                                  ", prefix);
             break;
         case MSG_MODE_OCT:
-            /* format OCT:  "  HH:MM:SS.xxxx  \OOOO XR [DD]  " */
-            fprintf(stream, "%s                              ", prefix);
+            /* format OCT:  "  HH:MM:SS.xxxx  \OOOOOOOOOO XR [DD]  " */
+            fprintf(stream, "%s                                    ", prefix);
             break;
         case MSG_MODE_HEX:
-            /* format HEX:  "  HH:MM:SS.xxxx  XXX XR [DD]  " */
-            fprintf(stream, "%s                            ", prefix);
+            /* format HEX:  "  HH:MM:SS.xxxx  XXXXXXXX XR [DD]  " */
+            fprintf(stream, "%s                                 ", prefix);
             break;
     }
 }
@@ -116,14 +122,20 @@ void msg_print_id_fd(FILE *stream, unsigned long id, int rtr, int ext, int fdf, 
 {
     switch (mode) {
     case MSG_MODE_DEC:
-        fprintf(stream, "%-4lu ", id);
+        fprintf(stream, "%-9lu ", id);
         break;
     case MSG_MODE_OCT:
-        fprintf(stream, "\\%04lo ", id);
+        if (ext)
+            fprintf(stream, "\\%010lo ", id);
+        else
+            fprintf(stream, "\\%04lo       ", id);
         break;
     case MSG_MODE_HEX:
     default:
-        fprintf(stream, "%03lX ", id);
+        if (ext)
+            fprintf(stream, "%08lX ", id);
+        else
+            fprintf(stream, "%03lX      ", id);
         break;
     }
     fprintf(stream, "%c%c%c%c%c [%u]  ",
@@ -139,16 +151,16 @@ void msg_print_indent_fd(FILE *stream, const char *prefix, int mode)
 {
     switch(mode) {
         case MSG_MODE_DEC:
-            /* format DEC:  "  HH:MM:SS.xxxx  DDDD XRFBE [DD]  " */
-            fprintf(stream, "%s                                ", prefix);
+            /* format DEC:  "  HH:MM:SS.xxxx  DDDDDDDDD XRFBE [DD]  " */
+            fprintf(stream, "%s                                     ", prefix);
             break;
         case MSG_MODE_OCT:
-            /* format OCT:  "  HH:MM:SS.xxxx  \OOOO XRFBE [DD]  " */
-            fprintf(stream, "%s                                 ", prefix);
+            /* format OCT:  "  HH:MM:SS.xxxx  \OOOOOOOOOO XRFBE [DD]  " */
+            fprintf(stream, "%s                                       ", prefix);
             break;
         case MSG_MODE_HEX:
-            /* format HEX:  "  HH:MM:SS.xxxx  XXX XRFBE [DD]  " */
-            fprintf(stream, "%s                               ", prefix);
+            /* format HEX:  "  HH:MM:SS.xxxx  XXXXXXXX XRFBE [DD]  " */
+            fprintf(stream, "%s                                    ", prefix);
             break;
     }
 }
@@ -215,14 +227,18 @@ void msg_print_ascii(FILE *stream, unsigned char data, int mode)
 void msg_print_time(FILE *stream, struct msg_timestamp *timestamp, int mode)
 {
     static struct msg_timestamp laststamp = { 0, 0 };
+    static int firstcall = 1;
     struct timeval difftime;
-    struct tm tm; time_t t;  char timestring[25];
+    struct tm *tm; time_t t;  
+    char timestring[25] = "??:??:??";
 
     switch (mode) {
     case MSG_TIME_REL:
     case MSG_TIME_ZERO:
-        if (laststamp.tv_sec == 0)  /* first init */
+        if (firstcall) {  /* first init */
             laststamp = *timestamp;
+            firstcall = 0;
+        }
         difftime.tv_sec = timestamp->tv_sec - laststamp.tv_sec;
         difftime.tv_usec = timestamp->tv_usec - laststamp.tv_usec;
         if (difftime.tv_usec < 0) {
@@ -234,12 +250,14 @@ void msg_print_time(FILE *stream, struct msg_timestamp *timestamp, int mode)
             difftime.tv_usec = 0;
         }
         t = (time_t)difftime.tv_sec;
-        tm = *gmtime(&t);
-        strftime(timestring, 24, "%H:%M:%S", &tm);
+        if ((tm = gmtime(&t)) != NULL) {
+            strftime(timestring, 24, "%H:%M:%S", tm);
+            timestring[24] = '\0';
+        }
 #if (MSG_PRINT_USEC == 0)
-        fprintf(stream, "%s.%04li  ", timestring, difftime.tv_usec / 100L);
+        fprintf(stream, "%s.%04li  ", timestring, (long)difftime.tv_usec / 100L);
 #else
-        fprintf(stream, "%s.%06li  ", timestring, difftime.tv_usec);
+        fprintf(stream, "%s.%06li  ", timestring, (long)difftime.tv_usec);
 #endif
         if (mode == MSG_TIME_REL)
             laststamp = *timestamp; /* update for delta calculation */
@@ -252,12 +270,14 @@ void msg_print_time(FILE *stream, struct msg_timestamp *timestamp, int mode)
             timestamp->tv_usec = 0;
 
         t = (time_t)timestamp->tv_sec;
-        tm = *localtime(&t);
-        strftime(timestring, 24, "%H:%M:%S", &tm);
+        if ((tm = localtime(&t)) != NULL) {
+            strftime(timestring, 24, "%H:%M:%S", tm);
+            timestring[24] = '\0';
+        }
 #if (MSG_PRINT_USEC == 0)
-        fprintf(stream, "%s.%04li  ", timestring, timestamp->tv_usec / 100L);
+        fprintf(stream, "%s.%04li  ", timestring, (long)timestamp->tv_usec / 100L);
 #else
-        fprintf(stream, "%s.%04li  ", timestring, timestamp->tv_usec);
+        fprintf(stream, "%s.%06li  ", timestring, (long)timestamp->tv_usec);
 #endif
         break;
     }

@@ -1,15 +1,14 @@
-/*  -- $HeadURL: https://svn.uv-software.net/sourcemedley/library/trunk/c/timer.h $ --
+/*  -- $HeadURL: https://svn.uv-software.net/projects/uv-software/CAN/I386/DRV/trunk/API/misc/timer.h $ --
  *
  *  project   :  Industrial Communication.
  *
  *  purpose   :  A high-resolution Timer.
  *
- *  copyright :  (C) 2013,2019 by UV Software, Berlin
+ *  copyright :  (C) 2013,2019,2026 by UV Software, Berlin
  *
- *  compiler  :  Microsoft Visual C/C++ Compiler (Version 15.16)
- *               Apple LLVM version 10.0.0 (clang-1000.11.45.5)
- *               GCC - GNU C Compiler (Debian 6.3.0-18+deb9u1)
- *               GCC - GNU C Compiler (MinGW.org GCC-8.2.0-3)
+ *  compiler  :  Microsoft Visual C/C++ Compiler
+ *               Apple LLVM Compiler (clang)
+ *               GNU C/C++ Compiler (gcc)
  *
  *  export    :  timer_obj_t timer_new(uint32_t timeout);
  *               int timer_restart(timer_obj_t *self, uint32_t timeout);
@@ -34,9 +33,9 @@
  *  @remark      The name 'timer_t' is used in stdlih.h on Linux. Even
  *               if this name is not POSIX compliant, I renamed it.
  *
- *  @author      $Author: haumea $
+ *  @author      $Author: eris $
  *
- *  @version     $Rev: 478 $
+ *  @version     $Rev: 1631 $
  *
  *  @defgroup    timer A high-resolution Timer
  *  @{

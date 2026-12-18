@@ -1,15 +1,14 @@
-/*  -- $HeadURL: https://svn.uv-software.net/sourcemedley/library/trunk/c/timer.c $ --
+/*  -- $HeadURL: https://svn.uv-software.net/projects/uv-software/CAN/I386/DRV/trunk/API/misc/timer.c $ --
  *
  *  project   :  Industrial Communication.
  *
  *  purpose   :  A high-resolution Timer.
  *
- *  copyright :  (C) 2013,2019 by UV Software, Berlin
+ *  copyright :  (C) 2013,2019,2026 by UV Software, Berlin
  *
- *  compiler  :  Microsoft Visual C/C++ Compiler (Version 15.16)
- *               Apple LLVM version 10.0.0 (clang-1000.11.45.5)
- *               GCC - GNU C Compiler (Debian 6.3.0-18+deb9u1)
- *               GCC - GNU C Compiler (MinGW.org GCC-8.2.0-3)
+ *  compiler  :  Microsoft Visual C/C++ Compiler
+ *               Apple LLVM Compiler (clang)
+ *               GNU C/C++ Compiler (gcc)
  *
  *  export    :  (see header file)
  *
@@ -26,9 +25,9 @@
  *
  *  @brief       A high-resolution Timer.
  *
- *  @author      $Author: haumea $
+ *  @author      $Author: eris $
  *
- *  @version     $Rev: 478 $
+ *  @version     $Rev: 1631 $
  *
  *  @todo        replace `gettimeofday' by `clock_gettime' and `usleep' by `clock_nanosleep'
  *
@@ -36,7 +35,7 @@
  *  @{
  */
 
-/*static const char _id[] = "$Id: timer.c 478 2019-12-10 21:03:29Z haumea $";*/
+/*static const char _id[] = "$Id: timer.c 1631 2026-12-18 17:34:25Z eris $";*/
 
 
 /*  -----------  includes  ----------------------------------------------
@@ -51,13 +50,15 @@
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>                    /* master include file for Windows */
 #else
-#include <unistd.h>
-#include <sys/time.h>
+#include <unistd.h>                     /* standard symbolic constants and types */
+#include <sys/time.h>                   /* system time types */
+#include <time.h>                       /* time types */
 #endif
-
 
 /*  -----------  defines  -----------------------------------------------
  */
+
+#define POSIX_DEPRECATED  0  /* set to non-zero value to use 'gettimeofday' and 'usleep'*/
 
 
 /*  -----------  types  -------------------------------------------------
@@ -80,11 +81,19 @@ static timer_obj_t gpt0 = 0;            /**< general purpose timer (GPT0) */
 timer_obj_t timer_new(uint32_t microseconds)
 {
 #if !defined(_WIN32) && !defined(_WIN64)
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
+#if (POSIX_DEPRECATED != 0)
+    struct timeval tv = {0, 0};
+    (void)gettimeofday(&tv, NULL);
 
     uint64_t llUntilStop = ((uint64_t)tv.tv_sec * (uint64_t)1000000) + (uint64_t)tv.tv_usec \
                          + ((uint64_t)microseconds);
+#else
+    struct timespec ts = {0, 0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &ts);
+
+    uint64_t llUntilStop = ((uint64_t)ts.tv_sec * (uint64_t)1000000) + ((uint64_t)ts.tv_nsec / (uint64_t)1000) \
+                         + ((uint64_t)microseconds);
+#endif
 #else
     LARGE_INTEGER largeFrequency;       // high-resolution timer frequency
     LARGE_INTEGER largeCounter;         // high-resolution performance counter
@@ -107,11 +116,19 @@ timer_obj_t timer_new(uint32_t microseconds)
 int timer_restart(timer_obj_t *self, uint32_t microseconds)
 {
 #if !defined(_WIN32) && !defined(_WIN64)
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
+#if (POSIX_DEPRECATED != 0)
+    struct timeval tv = {0, 0};
+    (void)gettimeofday(&tv, NULL);
 
     uint64_t llUntilStop = ((uint64_t)tv.tv_sec * (uint64_t)1000000) + (uint64_t)tv.tv_usec \
                          + ((uint64_t)microseconds);
+#else
+    struct timespec ts = {0, 0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &ts);
+
+    uint64_t llUntilStop = ((uint64_t)ts.tv_sec * (uint64_t)1000000) + ((uint64_t)ts.tv_nsec / (uint64_t)1000) \
+                         + ((uint64_t)microseconds);
+#endif
 #else
     LARGE_INTEGER largeFrequency;       // high-resolution timer frequency
     LARGE_INTEGER largeCounter;         // high-resolution performance counter
@@ -139,14 +156,17 @@ int timer_restart(timer_obj_t *self, uint32_t microseconds)
 int timer_timeout(timer_obj_t *self)
 {
 #if !defined(_WIN32) && !defined(_WIN64)
-    uint64_t llNow;
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-
+#if (POSIX_DEPRECATED != 0)
+    struct timeval tv = {0, 0};
+    (void)gettimeofday(&tv, NULL);
     uint64_t llUntilStop = self ? (uint64_t)*self : (uint64_t)gpt0;
-
-    llNow = ((uint32_t)tv.tv_sec * (uint64_t)1000000) + (uint64_t)tv.tv_usec;
-
+    uint64_t llNow = ((uint32_t)tv.tv_sec * (uint64_t)1000000) + (uint64_t)tv.tv_usec;
+#else
+    struct timespec ts = {0, 0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &ts);
+    uint64_t llUntilStop = self ? (uint64_t)*self : (uint64_t)gpt0;
+    uint64_t llNow = ((uint32_t)ts.tv_sec * (uint64_t)1000000) + ((uint64_t)ts.tv_nsec / (uint64_t)1000);
+#endif
     if(llNow < llUntilStop)
         return 0;
     else
@@ -174,7 +194,15 @@ int timer_timeout(timer_obj_t *self)
 int timer_delay(uint32_t microseconds)
 {
 #if !defined(_WIN32) && !defined(_WIN64)
+#if (POSIX_DEPRECATED != 0)
     return (usleep((useconds_t)microseconds) != 0) ? 0 : 1;
+#else
+    struct timespec ts = {0, 0};
+    ts.tv_sec = (time_t)(microseconds / 1000000);
+    ts.tv_nsec = (long)((microseconds % 1000000) * 1000);
+
+    return (nanosleep(&ts, NULL) == 0) ? 1 : 0;
+#endif
 #else
 # ifndef TIMER_WAITABLE_TIMER
     timer_obj_t local = timer_new(microseconds);
