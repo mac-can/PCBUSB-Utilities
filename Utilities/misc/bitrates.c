@@ -25,9 +25,9 @@
  *
  *  @brief       CAN FD Bit-rates (Converter)
  *
- *  @author      $Author: eris $
+ *  @author      $Author: quaoar $
  *
- *  @version     $Rev: 1630 $
+ *  @version     $Rev: 1633 $
  *
  *  @addtogroup  bit_rate
  *  @{
@@ -158,32 +158,30 @@ static const unsigned short sja1000_btr0btr1[10] = {
 
 int btr_index_to_bit_rate_sja1000(long index, unsigned short *btr0btr1)
 {
-    if (index < -9 || index > 9)
+    if (!btr0btr1 || (index < -9) || (index > 9))
         return 0;
     if (index < 0)
         index *= -1;
-	if (!btr0btr1)
-		return 0;
-	*btr0btr1 = sja1000_btr0btr1[index];
-	return 1;
+    *btr0btr1 = sja1000_btr0btr1[index];
+    return 1;
 }
 
 int btr_index_to_bit_timing_sja1000(long index, unsigned long *frequency, struct btr_bit_timing *btr_timing)
 {
-	unsigned short btr0btr1 = 0x0000;
+    unsigned short btr0btr1 = 0x0000;
 
-	if (!btr_timing)
-		return 0;
-	if (!btr_index_to_bit_rate_sja1000(index, &btr0btr1))
-		return 0;
-	if (frequency)
-		*frequency = BTR_FREQUENCY_SJA1000;
-	btr_timing->brp = BTR_BRP(btr0btr1) + 1u;
-	btr_timing->tseg1 = BTR_TSEG1(btr0btr1) + 1u;
-	btr_timing->tseg2 = BTR_TSEG2(btr0btr1) + 1u;
-	btr_timing->sjw = BTR_SJW(btr0btr1) + 1u;
-	btr_timing->sam = BTR_SAM(btr0btr1);
-	return 1;
+    if (!btr_timing)
+        return 0;
+    if (!btr_index_to_bit_rate_sja1000(index, &btr0btr1))
+        return 0;
+    if (frequency)
+        *frequency = BTR_FREQUENCY_SJA1000;
+    btr_timing->brp = BTR_BRP(btr0btr1) + 1u;
+    btr_timing->tseg1 = BTR_TSEG1(btr0btr1) + 1u;
+    btr_timing->tseg2 = BTR_TSEG2(btr0btr1) + 1u;
+    btr_timing->sjw = BTR_SJW(btr0btr1) + 1u;
+    btr_timing->sam = BTR_SAM(btr0btr1);
+    return 1;
 }
 
 unsigned long btr_calc_bit_rate_sja1000(unsigned short btr0btr1)

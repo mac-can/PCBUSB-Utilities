@@ -28,9 +28,9 @@
  *
  *  @brief       CAN FD Bit-rates (Converter)
  *
- *  @author      $Author: eris $
+ *  @author      $Author: quaoar $
  *
- *  @version     $Rev: 1630 $
+ *  @version     $Rev: 1633 $
  *
  *  @defgroup    bit_rate CAN FD Bit-rates (Converter)
  *  @{
@@ -91,9 +91,9 @@ struct btr_bit_timing
 /** @brief       TBD
  */
 int btr_string_to_bit_timing(const char *bit_rate,
-	                         unsigned long *frequency,
-	                         struct btr_bit_timing *btr_nominal,
-	                         struct btr_bit_timing *btr_data);
+                             unsigned long *frequency,
+                             struct btr_bit_timing *btr_nominal,
+                             struct btr_bit_timing *btr_data);
 
 
 /** @brief       TBD
@@ -122,8 +122,8 @@ int btr_index_to_bit_rate_sja1000(long index, unsigned short *btr0btr1);
 /** @brief       TBD
  */
 int btr_index_to_bit_timing_sja1000(long index, 
-	                                unsigned long *frequency,
-	                                struct btr_bit_timing *btr_timing);
+                                    unsigned long *frequency,
+                                    struct btr_bit_timing *btr_timing);
 
 /** @brief       TBD
  */
