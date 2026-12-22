@@ -7,7 +7,7 @@
  *  copyright :  (c) 2005-2012 by UV Software, Friedrichshafen
  *               (c) 2013-2026 by UV Software, Berlin
  *
- *  revision  :  $Rev: 2229 $ of $Date: 2026-12-22 19:24:31 +0100 (Tue, 22 Dec 2026) $
+ *  revision  :  $Rev: 2231 $ of $Date: 2026-12-22 21:01:14 +0100 (Di, 22 Dez 2026) $
  * 
  *  author(s) :  Uwe Vogt, UV Software
  *
@@ -951,17 +951,20 @@ static int list_bitrates(BYTE op_mode)
     if (op_mode & PCAN_MESSAGE_FD) {
         if (op_mode & PCAN_MESSAGE_BRS) {
             fprintf(stdout, "Bitrates - CAN FD with Bit-rate Switching (BRS):\n");
-            fprintf(stdout, "  1000kbps@80.0%%:8000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=31,nom_tseg2=8,nom_sjw=8,data_brp=2,data_tseg1=3,data_tseg2=1,data_sjw=1\"\n");
-            fprintf(stdout, "   500kbps@80.0%%:4000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=63,nom_tseg2=16,nom_sjw=16,data_brp=2,data_tseg1=7,data_tseg2=2,data_sjw=2\"\n");
-            fprintf(stdout, "   250kbps@80.0%%:2000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=127,nom_tseg2=32,nom_sjw=32,data_brp=2,data_tseg1=15,data_tseg2=4,data_sjw=4\"\n");
-            fprintf(stdout, "   125kbps@80.0%%:1000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=2,data_tseg1=31,data_tseg2=8,data_sjw=8\"\n");
+            fprintf(stdout, "  1000kbps@80.0%%:8000kbps@60.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16,data_brp=1,data_tseg1=5,data_tseg2=4,data_sjw=4\"\n");
+            fprintf(stdout, "  1000kbps@80.0%%:5000kbps@62.5%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16,data_brp=1,data_tseg1=9,data_tseg2=6,data_sjw=6\"\n");
+            fprintf(stdout, "   500kbps@80.0%%:4000kbps@70.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32,data_brp=1,data_tseg1=13,data_tseg2=6,data_sjw=6\"\n");
+            fprintf(stdout, "   500kbps@80.0%%:2000kbps@75.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32,data_brp=2,data_tseg1=14,data_tseg2=5,data_sjw=5\"\n");
+            fprintf(stdout, "   250kbps@80.0%%:2000kbps@75.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=2,data_tseg1=14,data_tseg2=5,data_sjw=5\"\n");
+            fprintf(stdout, "   250kbps@80.0%%:1000kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=4,data_tseg1=15,data_tseg2=4,data_sjw=4\"\n");
+            fprintf(stdout, "   125kbps@80.0%%:1000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=4,data_tseg1=15,data_tseg2=4,data_sjw=4\"\n");
             return 4;
         }
         else {
             fprintf(stdout, "Bitrates - CAN FD without Bit-rate Switching (BRS):\n");
-            fprintf(stdout, "  1000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=31,nom_tseg2=8,nom_sjw=8\"\n");
-            fprintf(stdout, "   500kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=63,nom_tseg2=16,nom_sjw=16\"\n");
-            fprintf(stdout, "   250kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=127,nom_tseg2=32,nom_sjw=32\"\n");
+            fprintf(stdout, "  1000kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16\"\n");
+            fprintf(stdout, "   500kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32\"\n");
+            fprintf(stdout, "   250kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64\"\n");
             fprintf(stdout, "   125kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=255,nom_tseg2=64,nom_sjw=64\"\n");
             return 4;
         }

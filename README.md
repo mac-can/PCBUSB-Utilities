@@ -46,15 +46,15 @@ Type `can_test --help` to display all program options.
 ### Development Environments
 
 #### macOS Golden Gate
-- macOS Golden Gate (27.2.1) on a Mac mini (M4 Pro, 2024)
-- Apple clang version 21.0.0 (clang-2100.4.1.1)
+- macOS Golden Gate (27.3.1) on a Mac mini (M4 Pro, 2024)
+- Apple clang version 21.0.0 (clang-2100.5.3.3)
 
 #### macOS Sequoia
-- macOS Sequoia (15.8.2) on a MacBook Pro (2019)
+- macOS Sequoia (15.8.5) on a MacBook Pro (2019)
 - Apple clang version 17.0.0 (clang-1700.6.4.2)
 
 #### Debian 13.8 ("trixie")
-- Debian 6.12.121-1 (2026-12-67) x86_64 GNU/Linux
+- Debian 6.12.122-1 (2026-12-15) x86_64 GNU/Linux
 - gcc (Debian 14.2.0-19) 14.2.0
 
 ### Required Library
