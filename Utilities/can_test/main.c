@@ -7,7 +7,7 @@
  *  copyright :  (c) 2005-2012 by UV Software, Friedrichshafen
  *               (c) 2013-2026 by UV Software, Berlin
  *
- *  revision  :  $Rev: 2226 $ of $Date: 2026-12-21 21:19:02 +0100 (Mon, 21 Dec 2026) $
+ *  revision  :  $Rev: 2229 $ of $Date: 2026-12-22 19:24:31 +0100 (Tue, 22 Dec 2026) $
  * 
  *  author(s) :  Uwe Vogt, UV Software
  *
@@ -234,6 +234,7 @@ int main(int argc, char *argv[])
     long  data = 8; int d = 0;
     long  can_id = 0x100; int c = 0;
     long  number = 0; int n = 0;
+    int   xtd = 0; int e = 0;
     int   stop_on_error = 0;
     int   show_version = 0;
     int   verbose = 0;
@@ -269,6 +270,8 @@ int main(int argc, char *argv[])
         {"data", required_argument, 0, 'd'},
         {"dlc", required_argument, 0, 'd'},
         {"id", required_argument, 0, 'i'},
+        {"xtd", no_argument, 0, 'e'},
+        {"extended", no_argument, 0, 'e'},
         {"trace", required_argument, 0, 'Y'},
         {"list-bitrates", optional_argument, 0, 'l'},
         {"list-boards", no_argument, 0, 'L'},
@@ -288,7 +291,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
     /* scan command-line */
-    while ((opt = getopt_long(argc, (char * const *)argv, "b:vm:rn:st:f:F:c:u:d:i:laLTvh", long_options, &i)) != -1) {
+    while ((opt = getopt_long(argc, (char * const *)argv, "b:vm:rn:st:f:F:c:u:d:i:elaLTvh", long_options, &i)) != -1) {
         switch (opt) {
         /* option '--baudrate=<baudrate>' (-b) */
         case 'b':
@@ -571,10 +574,18 @@ int main(int argc, char *argv[])
                 fprintf(stderr, "%s: illegal argument for option `--id' (%c)\n", basename(argv[0]), opt);
                 return EXIT_FAILURE;
             }
-            if ((can_id < 0x000) || (0x7FF < can_id)) { // TODO: option '-e' and 0x1FFFFFFF for extended IDs
+            if (can_id < 0x000) {
                 fprintf(stderr, "%s: illegal argument for option `--id' (%c)\n", basename(argv[0]), opt);
                 return EXIT_FAILURE;
             }
+            break;
+        /* option '--extended' (-e) */
+        case 'e':
+            if (e++) {
+                fprintf(stderr, "%s: duplicated option `--extended' (%c)\n", basename(argv[0]), opt);
+                return EXIT_FAILURE;
+            }
+            xtd = 1;
             break;
         /* option '--trace=(ON|OFF)' */
         case 'Y':
@@ -707,6 +718,17 @@ int main(int argc, char *argv[])
         fprintf(stderr, "%s: illegal option `--listen-only' for transmitter test\n", basename(argv[0]));
         return EXIT_FAILURE;
     }
+    /* - check if identifier is valid for the selected frame format (11-bit or 29-bit) */
+    if (xtd && (can_id > 0x1FFFFFFF)) {
+        fprintf(stderr, "%s: illegal value for option `--id' for extended frame format\n", basename(argv[0]));
+        return EXIT_FAILURE;
+    }
+    else if (!xtd && (can_id > 0x7FF)) {
+        fprintf(stderr, "%s: illegal value for option `--id' for standard frame format\n", basename(argv[0]));
+        return EXIT_FAILURE;
+    }
+    op_mode = (xtd) ? (op_mode | PCAN_MESSAGE_EXTENDED) : (op_mode & ~PCAN_MESSAGE_EXTENDED);
+
     /* CAN Tester for PCAN-USB interfaces */
     fprintf(stdout, "%s\n%s\n\n%s\n\n", APPLICATION, COPYRIGHT, WARRANTY);
     /* - show operation mode and bit-rate settings */
@@ -1689,6 +1711,7 @@ static void usage(FILE *stream, const char *program)
     fprintf(stream, " -u, --usec=<cycle>            cycle time in microseconds (default=0)\n");
     fprintf(stream, " -d, --dlc=<length>            send messages of given length (default=8)\n");
     fprintf(stream, " -i, --id=<can-id>             use given identifier (default=100h)\n");
+    fprintf(stream, " -e, --extended                use extended identifier (29-bit)\n");
     fprintf(stream, " -n, --number=<number>         set first up-counting number (default=0)\n");
     fprintf(stream, " -m, --mode=(CCF|FDF[+BRS])    CAN operation mode: CAN CC or CAN FD\n");
     fprintf(stream, " -b, --baudrate=<baudrate>     CAN bit-timing in kbps (default=250)\n");
