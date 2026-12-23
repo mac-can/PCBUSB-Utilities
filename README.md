@@ -16,11 +16,19 @@ See the [MacCAN](https://www.mac-can.com/) website to learn more.
 
 ## PCBUSB Utilities
 
-This repo offers two CAN command line tools that are build upon the PCBUSB library:
+This repo offers CAN command line tools that are build upon the PCBUSB library:
+- `can_send` to send out CAN messages
 - `can_moni` to view incoming CAN messages
 - `can_test` to test CAN communication
 
 _Note: These utilities can also be build and used on Linux with PEAK's chardev driver._
+
+### can_send
+
+`can_send` is a command line tool to send CAN messages that are entered at the program prompt.
+The syntax is taken from the Linux SocketCAN utility [can_utils\cansend](https://github.com/linux-can/can-utils/tree/master).
+
+Type `can_send --help` to display all program options.
 
 ### can_moni
 
