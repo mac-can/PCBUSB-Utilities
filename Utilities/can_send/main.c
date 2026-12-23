@@ -6,7 +6,7 @@
  *
  *  copyright :  (c) 2025-2026 by UV Software, Berlin
  *
- *  revision  :  $Rev: 2236 $
+ *  revision  :  $Rev: 2237 $
  * 
  *  author(s) :  Uwe Vogt, UV Software
  *
@@ -680,13 +680,13 @@ static void send_messages(TPCANHandle channel) {
             continue;
         }
         // send message one or more times
-        for (uint32_t i = 0; i < count; i++) {
+        for (uint32_t i = 0; (i < count) && running; i++) {
             // // t0 timestamp - start of journey
             // t0 = CTimer::GetTime();
             (void)timer_restart(TIMER_GPT0, TX_TIMEOUT);
             // send message, retry when busy
             do {
-                status = CAN_Write(channel, &message) & ~PCAN_ERROR_ANYBUSERR;
+                status = CAN_Write(channel, &message) & (~PCAN_ERROR_ANYBUSERR | PCAN_ERROR_BUSOFF);
             } while ((status == PCAN_ERROR_QXMTFULL) && !timer_timeout(TIMER_GPT0) && running);
             // abort on error
             if (status != PCAN_ERROR_OK) {
@@ -709,8 +709,6 @@ static void send_messages(TPCANHandle channel) {
                 data++;
             } else if (incr < 0) {
                 data--;
-            } else {
-                data = 0;
             }
             // up- or down-counting number
             message.DATA[0] = (uint8_t)(data & 0xFF);
@@ -755,13 +753,13 @@ static void send_fd_messages(TPCANHandle channel) {
             continue;
         }
         // send message one or more times
-        for (uint32_t i = 0; i < count; i++) {
+        for (uint32_t i = 0; (i < count) && running; i++) {
             // // t0 timestamp - start of journey
             // t0 = CTimer::GetTime();
             (void)timer_restart(TIMER_GPT0, TX_TIMEOUT);
             // send message, retry when busy
             do {
-                status = CAN_WriteFD(channel, &message) & ~PCAN_ERROR_ANYBUSERR;
+                status = CAN_WriteFD(channel, &message) & (~PCAN_ERROR_ANYBUSERR | PCAN_ERROR_BUSOFF);
             } while ((status == PCAN_ERROR_QXMTFULL) && !timer_timeout(TIMER_GPT0) && running);
             // abort on error
             if (status != PCAN_ERROR_OK) {
@@ -784,8 +782,6 @@ static void send_fd_messages(TPCANHandle channel) {
                 data++;
             } else if (incr < 0) {
                 data--;
-            } else {
-                data = 0;
             }
             // up- or down-counting number
             message.DATA[0] = (uint8_t)(data & 0xFF);
@@ -916,7 +912,10 @@ static int parse_msg(const char *str, TPCANMsg *msg, uint32_t *cnt, uint32_t *cy
         }
     }
     /* check end of string */
-    if (!IS_EOL(*ptr) && !IS_SPACE(*ptr)) {
+    while (IS_SPACE(*ptr)) {
+        ptr++;
+    }
+    if (!IS_EOL(*ptr)) {
         return -1;
     }
     return 0;
@@ -1059,7 +1058,10 @@ static int parse_msg_fd(const char *str, TPCANMsgFD *msg, uint32_t *cnt, uint32_
         }
     }
     /* check end of string */
-    if (!IS_EOL(*ptr) && !IS_SPACE(*ptr)) {
+    while (IS_SPACE(*ptr)) {
+        ptr++;
+    }
+    if (!IS_EOL(*ptr)) {
         return -1;
     }
     return 0;
