@@ -1,8 +1,8 @@
 ===============================================================================
 PCANBasic_enu_linux_addenda.txt
 
-PCAN-Basic Linux V4.6.1.0
-Copyright (c) 2022 PEAK-System Technik GmbH Darmstadt, Germany
+PCAN-Basic Linux V5.0.0
+Copyright (c) 2025 PEAK-System Technik GmbH Darmstadt, Germany
 All rights reserved.
 ===============================================================================
 	
@@ -25,16 +25,17 @@ Some features listed in the PCANBasic documentation (Windows version) are not av
 
 - The following parameters will return PCAN_ERROR_ILLPARAMTYPE (0x4000, 16384) with the CAN_GetValue/CAN_SetValue functions: 
 	* PCAN_5VOLTS_POWER
-	* PCAN_CHANNEL_IDENTIFYING (CAN_GetValue only)
 	* PCAN_IP_ADDRESS
 	* PCAN_LAN_SERVICE_STATUS
+	* PCAN_LAN_CHANNEL_DIRECTION
 
 - The following parameters have a slightly different behaviour/usage than the one described in the Windows documentation:
 	* PCAN_CHANNEL_IDENTIFYING: with PCAN Linux Driver >=8.10, CAN_SetValue will be blocked while the LED blinks for 5 seconds (except with value PCAN_PARAMETER_OFF/0x00).
+	* PCAN_CHANNEL_IDENTIFYING: CAN_GetValue returns PCAN_ERROR_ILLPARAMTYPE.
 	* PCAN_RECEIVE_EVENT: CAN_SetValue will return PCAN_ERROR_ILLOPERATION as the feature is enabled by default.
 	* PCAN_BUSSPEED_NOMINAL: required buffer size is 64 bits long.
 	* PCAN_BUSSPEED_DATA: required buffer size is 64 bits long.
-	* PCAN_ALLOW_ECHO_FRAMES: can return PCAN_ERROR_ILLPARAMTYPE if the device doesn't have the lastest available firmware.
+	* PCAN_ALLOW_ECHO_FRAMES: can return PCAN_ERROR_ILLPARAMTYPE if the device doesn't have the latest available firmware.
 
 - Trace files are ordered differently based on the device's capabilities
 	* For devices that supports "message ECHO" feature: 

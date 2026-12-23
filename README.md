@@ -1,7 +1,7 @@
 ### macOS&reg; CAN Utilities for PEAK-System PCAN USB Interfaces
 
 *Copyright &copy; 2005-2010 by Uwe Vogt, UV Software, Friedrichshafen.* \
-*Copyright &copy; 2012-2025 by Uwe Vogt, UV Software, Berlin.*
+*Copyright &copy; 2012-2026 by Uwe Vogt, UV Software, Berlin.*
 
 ![macOS Build](https://github.com/mac-can/PCBUSB-Utilities/actions/workflows/macos-build.yml/badge.svg)
 
@@ -10,8 +10,7 @@
 The PCBUSB library realizes a CAN to USB user-space driver under macOS for PCAN USB interfaces from PEAK-System Technik, Darmstadt.
 It supports up to 8 PCAN-USB or PCAN-USB FD devices.
 
-The dynamic library libPCBUSB is running under macOS 10.13 and later (Intel x86_64 architecture)
-and since version 0.10.1 under macOS 11.0 and later as Universal macOS Binary (Intel x86_64 architecture and Apple arm64 architecture).  
+The dynamic library libPCBUSB is running under macOS 15.0 and later as Universal macOS Binary (Intel x86_64 architecture and Apple arm64 architecture).  
 
 See the [MacCAN](https://www.mac-can.com/) website to learn more.
 
@@ -41,22 +40,22 @@ Type `can_test --help` to display all program options.
 
 ### Target Platform
 
-- macOS 13.0 and later (Intel and Apple silicon)
-- Debian GNU/Linux 12 (Linux Kernel 6.x)
+- macOS 15.0 and later (Intel and Apple silicon)
+- Debian GNU/Linux 13 (Linux Kernel 6.x)
 
 ### Development Environments
 
+#### macOS Golden Gate
+- macOS Golden Gate (27.3.1) on a Mac mini (M4 Pro, 2024)
+- Apple clang version 21.0.0 (clang-2100.5.3.3)
+
 #### macOS Sequoia
-- macOS Sequoia (15.3.1) on a Mac mini (M4 Pro, 2024)
-- Apple clang version 16.0.0 (clang-1600.0.26.6)
+- macOS Sequoia (15.8.5) on a MacBook Pro (2019)
+- Apple clang version 17.0.0 (clang-1700.6.4.2)
 
-#### macOS Ventura
-- macOS Ventura (13.7.4) on a MacBook Pro (2019)
-- Apple clang version 14.0.3 (clang-1403.0.22.14.1)
-
-#### Debian 12.9 ("bookworm")
-- Debian 6.1.128-1 (2025-02-07) x86_64 GNU/Linux
-- gcc (Debian 12.2.0-14) 12.2.0
+#### Debian 13.8 ("trixie")
+- Debian 6.12.122-1 (2026-12-15) x86_64 GNU/Linux
+- gcc (Debian 14.2.0-19) 14.2.0
 
 ### Required Library
 
@@ -64,7 +63,7 @@ Type `can_test --help` to display all program options.
 - libPCBUSB.x.y.dylib - Version 0.13 or later (Latest is Greatest!)
 
 #### Linux
-- libpcanbasic.so - PCAN Driver and Library for Linux, Version 8.20
+- libpcanbasic.so - PCAN Driver and Library for Linux, Version 9.3.3
 
 ### Supported Devices
 

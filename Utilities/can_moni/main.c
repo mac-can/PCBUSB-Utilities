@@ -1,13 +1,13 @@
-/* -- $HeadURL: https://uv-software.net/MacCAN/PCANUSB/Utilities/can_moni/trunk/main.c $ --
+/* -- $HeadURL: https://svn.uv-software.net/MacCAN/PCANUSB/Utilities/can_moni/trunk/main.c $ --
  *
  *  project   :  CAN - Controller Area Network
  *
  *  purpose   :  CAN Monitor goes macOS aka OS X
  *
  *  copyright :  (c) 2007,2012 by UV Software, Friedrichshafen
- *               (c) 2013-2025 by UV Software, Berlin
+ *               (c) 2013-2026 by UV Software, Berlin
  *
- *  revision  :  $Rev: 2087 $ of $Date: 2025-03-01 12:36:40 +0100 (Sa, 01 Mär 2025) $
+ *  revision  :  $Rev: 2231 $ of $Date: 2026-12-22 21:01:14 +0100 (Di, 22 Dez 2026) $
  * 
  *  author(s) :  Uwe Vogt, UV Software
  *
@@ -51,10 +51,10 @@
 #if (OPTION_PCBUSB_STANDALONE != 0)
 #define VERSION_MAJOR     0
 #define VERSION_MINOR     6
-#define VERSION_PATCH     2
+#define VERSION_PATCH     3
 #else
 #define VERSION_MAJOR     1
-#define VERSION_MINOR     1
+#define VERSION_MINOR     2
 #define VERSION_PATCH     0
 #endif
 #define VERSION_BUILD     BUILD_NO
@@ -68,7 +68,7 @@
 #endif
 #if defined(__APPLE__)
 static const char APPLICATION[] = "CAN Monitor for PEAK-System PCAN USB Interfaces, Version " VERSION_STRING;
-static const char COPYRIGHT[]   = "Copyright (c) 2007,2012-2025 by Uwe Vogt, UV Software, Berlin";
+static const char COPYRIGHT[]   = "Copyright (c) 2007,2012-2026 by Uwe Vogt, UV Software, Berlin";
 #if (OPTION_PCBUSB_STANDALONE != 0)
 static const char WARRANTY[]    = "This program is freeware without any warranty or support!";
 static const char LICENSE[]     = "This program is freeware without any warranty or support!\n\n" \
@@ -93,7 +93,7 @@ static const char LICENSE[]     = "This program is free software; you can redist
 #endif
 #else
 static const char APPLICATION[] = "CAN Monitor for PEAK-System PCAN Interfaces, Version " VERSION_STRING;
-static const char COPYRIGHT[]   = "Copyright (c) 2007,2012-2025 by Uwe Vogt, UV Software, Berlin";
+static const char COPYRIGHT[]   = "Copyright (c) 2007,2012-2026 by Uwe Vogt, UV Software, Berlin";
 static const char WARRANTY[]    = "This program comes with ABSOLUTELY NO WARRANTY!\n\n" \
                                   "This is free software, and you are welcome to redistribute it\n" \
                                   "under certain conditions; type `can_moni --version' for details.";
@@ -169,6 +169,8 @@ static const char LICENSE[]     = "This program is free software; you can redist
 #define CODE_29BIT   0x00000000
 #define MASK_29BIT   0x1FFFFFFF
 
+#define FAST_BITRATE(x)  ((x.brp != 0) && (x.tseg1 != 0) && (x.tseg2 != 0) && (x.sjw != 0))
+
 
 /*  -----------  types  -----------------------------------------------------
  */
@@ -184,8 +186,8 @@ static int list_bitrates(BYTE op_mode);
 static int list_interfaces(void);
 static int test_interfaces(void);
 
-static uint64_t receive(TPCANHandle channel, int mode_time, int mode_id, int mode_data, int mode_ascii);
-static uint64_t receive_fd(TPCANHandle channel, int mode_time, int mode_id, int mode_data, int mode_ascii);
+static int64_t receive(TPCANHandle channel, int mode_time, int mode_id, int mode_data, int mode_ascii);
+static int64_t receive_fd(TPCANHandle channel, int mode_time, int mode_id, int mode_data, int mode_ascii);
 
 static int get_exclusion(const char *arg);
 
@@ -197,7 +199,7 @@ static int can_id_xtd = 1;
 static const unsigned char dlc_table[16] = {
     0,1,2,3,4,5,6,7,8,12,16,20,24,32,48,64
 };
-static volatile int running = 1;
+static volatile sig_atomic_t running = 1;
 
 /*  - - - - - -  from CAN API Defs - - - - - - - - - - - - - - - - - - - -
  */
@@ -224,6 +226,7 @@ int main(int argc, char *argv[])
     TPCANHandle channel = PCAN_USBBUS1;
     TPCANStatus status;
     UINT64 intarg;
+    int64_t frames = 0;
     int   opt, i;
     long  board = -1; int b;
     BYTE  op_mode = PCAN_MESSAGE_STANDARD; int op = 0;
@@ -288,7 +291,7 @@ int main(int argc, char *argv[])
 #endif
        (signal(SIGTERM, sigterm) == SIG_ERR)) {
         perror("+++ error");
-        return errno;
+        return EXIT_FAILURE;
     }
     /* scan command-line */
     while ((opt = getopt_long(argc, (char * const *)argv, "b:vm:t:i:d:a:x:lLTh", long_options, &i)) != -1) {
@@ -297,11 +300,11 @@ int main(int argc, char *argv[])
         case 'b':
             if (bd++) {
                 fprintf(stderr, "%s: duplicated option `--baudrate' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             if (sscanf(optarg, "%li", &baudrate) != 1) {
                 fprintf(stderr, "%s: illegal argument for option `--baudrate' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             switch (baudrate) {
                 case 0: case 1000: case 1000000: baudrate = PCAN_BAUD_1M; break;
@@ -315,7 +318,7 @@ int main(int argc, char *argv[])
                 case 8: case 10:   case 10000:   baudrate = PCAN_BAUD_10K; break;
                 default:
                     fprintf(stderr, "%s: illegal argument for option `--baudrate' (%c)\n", basename(argv[0]), opt);
-                    return 1;
+                    return EXIT_FAILURE;
             }
             bitrate = NULL;
             break;
@@ -323,11 +326,11 @@ int main(int argc, char *argv[])
         case 'B':
             if (bd++) {
                 fprintf(stderr, "%s: duplicated option `--bitrate'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             if (!btr_string_to_bit_timing(optarg, &freq, &slow, &fast)) {
                 fprintf(stderr, "%s: illegal argument for option `--bitrate'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             bitrate = optarg;
             baudrate = 0;
@@ -336,7 +339,7 @@ int main(int argc, char *argv[])
         case 'v':
             if (verbose) {
                 fprintf(stderr, "%s: duplicated option `--verbose' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             verbose = 1;
             break;
@@ -344,7 +347,7 @@ int main(int argc, char *argv[])
         case 'm':
             if (op++) {
                 fprintf(stderr, "%s: duplicated option `--mode' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             if (!strcasecmp(optarg, "DEFAULT") || !strcasecmp(optarg, "CLASSIC") || !strcasecmp(optarg, "CLASSICAL") ||
                 !strcasecmp(optarg, "CAN2.0") || !strcasecmp(optarg, "CAN20") || !strcasecmp(optarg, "2.0") ||
@@ -356,14 +359,14 @@ int main(int argc, char *argv[])
                 op_mode = PCAN_MESSAGE_FD | PCAN_MESSAGE_BRS;
             else {
                 fprintf(stderr, "%s: illegal argument for option `--mode' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             break;
         /* option '--listen-only' */
         case 'M':
             if (lo++) {
                 fprintf(stderr, "%s: duplicated option `--listen-only'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             listenonly = PCAN_PARAMETER_ON;
             break;
@@ -371,7 +374,7 @@ int main(int argc, char *argv[])
         case 'E':
             if (sf++) {
                 fprintf(stderr, "%s: duplicated option `--no-status-frames'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             allow_sts = PCAN_PARAMETER_OFF;
             break;
@@ -379,7 +382,7 @@ int main(int argc, char *argv[])
         case 'R':
             if (rf++) {
                 fprintf(stderr, "%s: duplicated option `--no-remote-frames'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             allow_rtr = PCAN_PARAMETER_OFF;
             break;
@@ -387,15 +390,15 @@ int main(int argc, char *argv[])
         case '1':
             if (sc++) {
                 fprintf(stderr, "%s: duplicated option `--code'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             if (sscanf(optarg, "%" SCNx64, &intarg) != 1) {
                 fprintf(stderr, "%s: illegal argument for option `--code'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             if ((intarg & ~0x7FF) != 0) {
                 fprintf(stderr, "%s: illegal argument for option --code'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             std_code = (DWORD)intarg;
             break;
@@ -403,15 +406,15 @@ int main(int argc, char *argv[])
         case '2':
             if (sm++) {
                 fprintf(stderr, "%s: duplicated option `--mask'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             if (sscanf(optarg, "%" SCNx64, &intarg) != 1) {
                 fprintf(stderr, "%s: illegal argument for option --mask'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             if ((intarg & ~0x7FF) != 0) {
                 fprintf(stderr, "%s: illegal argument for option --mask'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             std_mask = (DWORD)intarg;
             break;
@@ -419,15 +422,15 @@ int main(int argc, char *argv[])
         case '3':
             if (xc++) {
                 fprintf(stderr, "%s: duplicated option `--xtd-code'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             if (sscanf(optarg, "%" SCNx64, &intarg) != 1) {
                 fprintf(stderr, "%s: illegal argument for option --xtd-code'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             if ((intarg & ~0x1FFFFFFF) != 0) {
                 fprintf(stderr, "%s: illegal argument for option --xtd-code'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             xtd_code = (DWORD)intarg;
             break;
@@ -435,15 +438,15 @@ int main(int argc, char *argv[])
         case '4':
             if (xm++) {
                 fprintf(stderr, "%s: duplicated option `--xtd-mask'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             if (sscanf(optarg, "%" SCNx64, &intarg) != 1) {
                 fprintf(stderr, "%s: illegal argument for option --xtd-mask'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             if ((intarg & ~0x1FFFFFFF) != 0) {
                 fprintf(stderr, "%s: illegal argument for option --xtd-mask'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             xtd_mask = (DWORD)intarg;
             break;
@@ -451,7 +454,7 @@ int main(int argc, char *argv[])
         case 'Y':
             if (ts++) {
                 fprintf(stderr, "%s: duplicated option `--trace'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             if (!strcasecmp(optarg, "OFF") || !strcasecmp(optarg, "NO") || !strcasecmp(optarg, "n") || !strcasecmp(optarg, "0"))
                 trace = PCAN_PARAMETER_OFF;
@@ -459,14 +462,14 @@ int main(int argc, char *argv[])
                 trace = PCAN_PARAMETER_ON;
             else {
                 fprintf(stderr, "%s: illegal argument for option `--trace'\n", basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
             break;
         /* option '--time=(ABS|REL|ZERO)' (-t) */
         case 't':
             if (mt++) {
                 fprintf(stderr, "%s: duplicated option `--time' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             if (!strcasecmp(optarg, "ABSOLUTE") || !strcasecmp(optarg, "ABS") || !strcasecmp(optarg, "a"))
                 mode_time = TIME_ABS;
@@ -476,14 +479,14 @@ int main(int argc, char *argv[])
                 mode_time = TIME_ZERO;
             else {
                 fprintf(stderr, "%s: illegal argument for option `--time' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             break;
         /* option '--id=(HEX|DEC|OCT)' (-i) */
         case 'i':
             if (mi++) {
                 fprintf(stderr, "%s: duplicated option `--id' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             if (!strcasecmp(optarg, "HEXADECIMAL") || !strcasecmp(optarg, "HEX") || !strcasecmp(optarg, "h") || !strcasecmp(optarg, "16"))
                 mode_id = MODE_HEX;
@@ -493,14 +496,14 @@ int main(int argc, char *argv[])
                 mode_id = MODE_OCT;
             else {
                 fprintf(stderr, "%s: illegal argument for option `--id' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             break;
         /* option '--data=(HEX|DEC|OCT)' (-d) */
         case 'd':
             if (md++) {
                 fprintf(stderr, "%s: duplicated option `--data' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             if (!strcasecmp(optarg, "HEXADECIMAL") || !strcasecmp(optarg, "HEX") || !strcasecmp(optarg, "h") || !strcasecmp(optarg, "16"))
                 mode_data = MODE_HEX;
@@ -510,14 +513,14 @@ int main(int argc, char *argv[])
                 mode_data = MODE_OCT;
             else {
                 fprintf(stderr, "%s: illegal argument for option `--data' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             break;
         /* option '--ascii=(ON|OFF)' (-a) */
         case 'a':
             if (ma++) {
                 fprintf(stderr, "%s: duplicated option `--ascii' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             if (!strcasecmp(optarg, "OFF") || !strcasecmp(optarg, "NO") || !strcasecmp(optarg, "n") || !strcasecmp(optarg, "0"))
                 mode_ascii = ASCII_OFF;
@@ -525,18 +528,18 @@ int main(int argc, char *argv[])
                 mode_ascii = ASCII_ON;
             else {
                 fprintf(stderr, "%s: illegal argument for option `--ascii' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             break;
         /* option '--exclude=[~]<id-list>' (-x) */
         case 'x':
             if (exclude++) {
                 fprintf(stderr, "%s: duplicated option `--exclude' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             if (!get_exclusion(optarg)) {
                 fprintf(stderr, "%s: illegal argument for option `--exclude' (%c)\n", basename(argv[0]), opt);
-                return 1;
+                return EXIT_FAILURE;
             }
             break;
         /* option '--list-bitrates[=(2.0|FDF[+BRS])]' */
@@ -546,7 +549,7 @@ int main(int argc, char *argv[])
             if (optarg != NULL) {
                 if (op++) {
                     fprintf(stderr, "%s: option `--list-bitrates' - operation mode already set'\n", basename(argv[0]));
-                    return 1;
+                    return EXIT_FAILURE;
                 }
                 if (!strcasecmp(optarg, "DEFAULT") || !strcasecmp(optarg, "CLASSIC") || !strcasecmp(optarg, "CLASSICAL") ||
                     !strcasecmp(optarg, "CAN2.0") || !strcasecmp(optarg, "CAN20") || !strcasecmp(optarg, "2.0") ||
@@ -558,41 +561,41 @@ int main(int argc, char *argv[])
                     op_mode = PCAN_MESSAGE_FD | PCAN_MESSAGE_BRS;
                 else {
                     fprintf(stderr, "%s: illegal argument for option `--list-bitrates'\n", basename(argv[0]));
-                    return 1;
+                    return EXIT_FAILURE;
                 }
             }
             (void)list_bitrates(op_mode);
-            return 1;
+            return EXIT_SUCCESS;
         /* option '--list-boards' (-L) */
         case 'L':
             fprintf(stdout, "%s\n%s\n\n%s\n\n", APPLICATION, COPYRIGHT, WARRANTY);
             /* list all supported interfaces */
             num_boards = list_interfaces();
             fprintf(stdout, "Number of supported CAN interfaces=%i\n", num_boards);
-            return (num_boards >= 0) ? 0 : 1;
+            return (num_boards >= 0) ? EXIT_SUCCESS : EXIT_FAILURE;
         /* option '--test-boards' (-T) */
         case 'T':
             fprintf(stdout, "%s\n%s\n\n%s\n\n", APPLICATION, COPYRIGHT, WARRANTY);
             /* list all available interfaces */
             num_boards = test_interfaces();
             fprintf(stdout, "Number of present CAN interfaces=%i\n", num_boards);
-            return (num_boards >= 0) ? 0 : 1;
+            return (num_boards >= 0) ? EXIT_SUCCESS : EXIT_FAILURE;
         /* option '--help' (-h) */
         case 'h':
             usage(stdout, basename(argv[0]));
-            return 0;
+            return EXIT_SUCCESS;
         case '?':
             if (!opterr)
                 usage(stderr, basename(argv[0]));
-            return 1;
+            return EXIT_FAILURE;
         default:
             if (show_version) {
                 version(stdout, basename(argv[0]));
-                return 0;
+                return EXIT_SUCCESS;
             }
             else {
                 usage(stderr, basename(argv[0]));
-                return 1;
+                return EXIT_FAILURE;
             }
         }
     }
@@ -602,7 +605,7 @@ int main(int argc, char *argv[])
             fprintf(stderr, "%s: no interface given\n", basename(argv[0]));
         else
             fprintf(stderr, "%s: too many arguments given\n", basename(argv[0]));
-        return 1;
+        return EXIT_FAILURE;
     }
     /* - first search the <interface> by its name in the device list */
     for (b = 0; b < PCAN_BOARDS; b++) {
@@ -615,7 +618,7 @@ int main(int argc, char *argv[])
     if (b >= PCAN_BOARDS) {
         if (sscanf(argv[optind], "%li", &board) != 1) {
             fprintf(stderr, "%s: illegal argument\n", basename(argv[0]));
-            return 1;
+            return EXIT_FAILURE;
         }
         for (b = 0; b < PCAN_BOARDS; b++) {
             if (board == (long)can_board[b].type)
@@ -623,18 +626,18 @@ int main(int argc, char *argv[])
         }
         if (b >= PCAN_BOARDS) {
             fprintf(stderr, "%s: illegal argument\n", basename(argv[0]));
-            return 1;
+            return EXIT_FAILURE;
         }
     }
     /* - check if a bit-rate string is given for CAN FD mode */
     if ((op_mode & PCAN_MESSAGE_FD) && (bitrate == NULL)) {
         fprintf(stderr, "%s: illegal combination of options `--mode' (m) and `--baudrate' (b)\n", basename(argv[0]));
-        return 1;
+        return EXIT_FAILURE;
     }
     /* - check is a BTR0BTR1 value is given for CAN 2.0 mode */
     if (!(op_mode & PCAN_MESSAGE_FD) && (baudrate == 0)) {
         fprintf(stderr, "%s: illegal combination of options `--mode' (m) and `--bitrate'\n", basename(argv[0]));
-        return 1;
+        return EXIT_FAILURE;
     }
     /* CAN Monitor for PCAN-USB Interfaces */
     fprintf(stdout, "%s\n%s\n\n%s\n\n", APPLICATION, COPYRIGHT, WARRANTY);
@@ -645,13 +648,13 @@ int main(int argc, char *argv[])
         fprintf(stdout, " (op_mode=%02Xh)\n", op_mode);
         if ((op_mode & PCAN_MESSAGE_FD)) {
             (void)btr_string_to_bit_timing(bitrate, &freq, &slow, &fast);
-            fprintf(stdout, "Bit-rate=%lukbps@%.1f%%",
-                btr_calc_bit_rate_nominal(&slow, freq),
-                btr_calc_sample_point_nominal(&slow) * 100.);
-            if ((op_mode & PCAN_MESSAGE_BRS))
-                fprintf(stdout, ":%lukbps@%.1f%%",
-                    btr_calc_bit_rate_data(&fast, freq),
-                    btr_calc_sample_point_data(&fast) * 100.);
+            fprintf(stdout, "Bit-rate=%.0fkbps@%.1f%%",
+                (float)btr_calc_bit_rate_nominal(&slow, freq) / 1000.,
+                (float)btr_calc_sample_point_nominal(&slow) * 100.);
+            if ((op_mode & PCAN_MESSAGE_BRS) && FAST_BITRATE(fast))
+                fprintf(stdout, ":%.0fkbps@%.1f%%",
+                    (float)btr_calc_bit_rate_data(&fast, freq) / 1000.,
+                    (float)btr_calc_sample_point_data(&fast) * 100.);
             fprintf(stdout, " (%s)\n\n", bitrate);
         }
         else {
@@ -674,13 +677,13 @@ int main(int argc, char *argv[])
     if ((status = CAN_SetValue(channel, PCAN_LISTEN_ONLY, (void*)&listenonly, sizeof(listenonly))) != PCAN_ERROR_OK) {
         fprintf(stdout, "FAILED!\n");
         fprintf(stderr, "+++ error: CAN_SetValue PCAN-USB%u (PCAN_LISTEN_ONLY=%u) returned 0x%X\n", (channel - 0x50), listenonly, status);
-        return (int)status;;
+        return EXIT_FAILURE;
     }
     if (!(op_mode & PCAN_MESSAGE_FD)) {
         if ((status = CAN_Initialize(channel, (TPCANBaudrate)baudrate, PCAN_USB, 0, 0)) != PCAN_ERROR_OK) {
             fprintf(stdout, "FAILED!\n");
             fprintf(stderr, "+++ error: CAN_Initialize PCAN-USB%u returned 0x%X\n", (channel - 0x50), status);
-            return (int)status;;
+            return EXIT_FAILURE;
         }
         fprintf(stdout, "OK!\nBaudrate=%lukbps...",
             btr_calc_bit_rate_sja1000((unsigned short)baudrate) / 1000);
@@ -689,31 +692,31 @@ int main(int argc, char *argv[])
         if (!btr_string_to_bit_timing(bitrate, &freq, &slow, &fast)) {
             fprintf(stdout, "FAILED!\n");
             fprintf(stderr, "+++ error: CAN_InitializeFD PCAN-USB%u with wrong bit-rate\n", (channel - 0x50));
-            return (int)-1;
+            return EXIT_FAILURE;
         }
         if ((status = CAN_InitializeFD(channel, bitrate)) != PCAN_ERROR_OK) {
             fprintf(stdout, "FAILED!\n");
             fprintf(stderr, "+++ error: CAN_InitializeFD PCAN-USB%u returned 0x%X\n", (channel - 0x50), status);
-            return (int)status;;
+            return EXIT_FAILURE;
         }
-        fprintf(stdout, "OK!\nBit-rate=%lukbps",
-            btr_calc_bit_rate_nominal(&slow, freq) / 1000);
-        if ((op_mode & PCAN_MESSAGE_BRS))
-            fprintf(stdout, ":%lukbps",
-                btr_calc_bit_rate_data(&fast, freq) / 1000);
+        fprintf(stdout, "OK!\nBit-rate=%.0fkbps",
+            (float)btr_calc_bit_rate_nominal(&slow, freq) / 1000.);
+        if ((op_mode & PCAN_MESSAGE_BRS) && FAST_BITRATE(fast))
+            fprintf(stdout, ":%.0fkbps",
+                (float)btr_calc_bit_rate_data(&fast, freq) / 1000.);
         fprintf(stdout, "...");
     }
     if ((status = CAN_SetValue(channel, PCAN_ALLOW_STATUS_FRAMES, (void*)&allow_sts, sizeof(allow_sts))) != PCAN_ERROR_OK) {
         fprintf(stdout, "FAILED!\n");
         fprintf(stderr, "+++ error: CAN_SetValue PCAN-USB%u (PCAN_ALLOW_STATUS_FRAMES=%u) returned 0x%X\n", (channel - 0x50), allow_sts, status);
         (void)CAN_Uninitialize(channel);
-        return (int)status;;
+        return EXIT_FAILURE;
     }
     if ((status = CAN_SetValue(channel, PCAN_ALLOW_RTR_FRAMES, (void*)&allow_rtr, sizeof(allow_rtr))) != PCAN_ERROR_OK) {
         fprintf(stdout, "FAILED!\n");
         fprintf(stderr, "+++ error: CAN_SetValue PCAN-USB%u (PCAN_ALLOW_RTR_FRAMES=%u) returned 0x%X\n", (channel - 0x50), allow_rtr, status);
         (void)CAN_Uninitialize(channel);
-        return (int)status;;
+        return EXIT_FAILURE;
     }
     if ((std_code != CODE_11BIT) || (std_mask != MASK_11BIT)) {
         filter = ((UINT64)std_code << 32) | (UINT64)std_mask;
@@ -721,7 +724,7 @@ int main(int argc, char *argv[])
             fprintf(stdout, "FAILED!\n");
             fprintf(stderr, "+++ error: CAN_SetValue PCAN-USB%u (PCAN_ACCEPTANCE_FILTER_11BIT=%"PRIX64") returned 0x%X\n", (channel - 0x50), filter, status);
             (void)CAN_Uninitialize(channel);
-            return (int)status;;
+            return EXIT_FAILURE;
         }
     }
     if ((xtd_code != CODE_29BIT) || (xtd_mask != MASK_29BIT)) {
@@ -730,7 +733,7 @@ int main(int argc, char *argv[])
             fprintf(stdout, "FAILED!\n");
             fprintf(stderr, "+++ error: CAN_SetValue PCAN-USB%u (PCAN_ACCEPTANCE_FILTER_29BIT=%"PRIX64") returned 0x%X\n", (channel - 0x50), filter, status);
             (void)CAN_Uninitialize(channel);
-            return (int)status;;
+            return EXIT_FAILURE;
         }
     }
     if (trace != PCAN_PARAMETER_OFF) {
@@ -738,35 +741,35 @@ int main(int argc, char *argv[])
             fprintf(stdout, "FAILED!\n");
             perror("+++ error");
             (void)CAN_Uninitialize(channel);
-            return (int)status;;
+            return EXIT_FAILURE;
         }
         if ((status = CAN_SetValue(channel, PCAN_TRACE_LOCATION, (void*)buffer, 256U)) != PCAN_ERROR_OK) {
             fprintf(stdout, "FAILED!\n");
             fprintf(stderr, "+++ error: CAN_SetValue PCAN-USB%u (PCAN_TRACE_LOCATION=%s) returned 0x%X\n", (channel - 0x50), (char*)buffer, status);
             (void)CAN_Uninitialize(channel);
-            return (int)status;;
+            return EXIT_FAILURE;
         }
         buffer[0] = TRACE_FILE_SINGLE | TRACE_FILE_DATE | TRACE_FILE_TIME | TRACE_FILE_OVERWRITE;
         if ((status = CAN_SetValue(channel, PCAN_TRACE_CONFIGURE, (void*)&buffer[0], sizeof(BYTE))) != PCAN_ERROR_OK) {
             fprintf(stdout, "FAILED!\n");
             fprintf(stderr, "+++ error: CAN_SetValue PCAN-USB%u (PCAN_TRACE_CONFIGURE=%X) returned 0x%X\n", (channel - 0x50), buffer[0], status);
             (void)CAN_Uninitialize(channel);
-            return (int)status;;
+            return EXIT_FAILURE;
         }
         if ((status = CAN_SetValue(channel, PCAN_TRACE_STATUS, (void*)&trace, sizeof(trace))) != PCAN_ERROR_OK) {
             fprintf(stdout, "FAILED!\n");
             fprintf(stderr, "+++ error: CAN_SetValue PCAN-USB%u (PCAN_TRACE_STATUS=%X) returned 0x%u\n", (channel - 0x50), trace, status);
             (void)CAN_Uninitialize(channel);
-            return (int)status;;
+            return EXIT_FAILURE;
         }
     }
     fprintf(stdout, "OK!\n");
     /* - reception loop */
     fprintf(stderr, "\nPress ^C to abort.\n\n");
     if (!(op_mode & PCAN_MESSAGE_FD))
-        (void)receive(channel, mode_time, mode_id, mode_data, mode_ascii);
+        frames = receive(channel, mode_time, mode_id, mode_data, mode_ascii);
     else
-        (void)receive_fd(channel, mode_time, mode_id, mode_data, mode_ascii);
+        frames = receive_fd(channel, mode_time, mode_id, mode_data, mode_ascii);
     /* - teardown */
     if (CAN_GetValue(channel, PCAN_HARDWARE_NAME, buffer, 256) == PCAN_ERROR_OK) {
         fprintf(stdout, "Hardware: %s", buffer);
@@ -782,10 +785,10 @@ int main(int argc, char *argv[])
     }
     if ((status = CAN_Uninitialize(channel)) != PCAN_ERROR_OK) {
         fprintf(stderr, "+++ error: CAN_Uninitialize PCAN-USB%u returned 0x%X\n", (channel - 0x50), status);
-        return (int)status;;
+        return EXIT_FAILURE;
     }
     fprintf(stdout, "%s\n", COPYRIGHT);
-    return 0;
+    return (frames >= 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 /*  -----------  local functions  ----------------------------------------
@@ -837,17 +840,20 @@ static int list_bitrates(BYTE op_mode)
     if (op_mode & PCAN_MESSAGE_FD) {
         if (op_mode & PCAN_MESSAGE_BRS) {
             fprintf(stdout, "Bitrates - CAN FD with Bit-rate Switching (BRS):\n");
-            fprintf(stdout, "  1000kbps@80.0%%:8000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=31,nom_tseg2=8,nom_sjw=8,data_brp=2,data_tseg1=3,data_tseg2=1,data_sjw=1\"\n");
-            fprintf(stdout, "   500kbps@80.0%%:4000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=63,nom_tseg2=16,nom_sjw=16,data_brp=2,data_tseg1=7,data_tseg2=2,data_sjw=2\"\n");
-            fprintf(stdout, "   250kbps@80.0%%:2000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=127,nom_tseg2=32,nom_sjw=32,data_brp=2,data_tseg1=15,data_tseg2=4,data_sjw=4\"\n");
-            fprintf(stdout, "   125kbps@80.0%%:1000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=2,data_tseg1=31,data_tseg2=8,data_sjw=8\"\n");
+            fprintf(stdout, "  1000kbps@80.0%%:8000kbps@60.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16,data_brp=1,data_tseg1=5,data_tseg2=4,data_sjw=4\"\n");
+            fprintf(stdout, "  1000kbps@80.0%%:5000kbps@62.5%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16,data_brp=1,data_tseg1=9,data_tseg2=6,data_sjw=6\"\n");
+            fprintf(stdout, "   500kbps@80.0%%:4000kbps@70.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32,data_brp=1,data_tseg1=13,data_tseg2=6,data_sjw=6\"\n");
+            fprintf(stdout, "   500kbps@80.0%%:2000kbps@75.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32,data_brp=2,data_tseg1=14,data_tseg2=5,data_sjw=5\"\n");
+            fprintf(stdout, "   250kbps@80.0%%:2000kbps@75.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=2,data_tseg1=14,data_tseg2=5,data_sjw=5\"\n");
+            fprintf(stdout, "   250kbps@80.0%%:1000kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=4,data_tseg1=15,data_tseg2=4,data_sjw=4\"\n");
+            fprintf(stdout, "   125kbps@80.0%%:1000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=4,data_tseg1=15,data_tseg2=4,data_sjw=4\"\n");
             return 4;
         }
         else {
             fprintf(stdout, "Bitrates - CAN FD without Bit-rate Switching (BRS):\n");
-            fprintf(stdout, "  1000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=31,nom_tseg2=8,nom_sjw=8\"\n");
-            fprintf(stdout, "   500kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=63,nom_tseg2=16,nom_sjw=16\"\n");
-            fprintf(stdout, "   250kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=127,nom_tseg2=32,nom_sjw=32\"\n");
+            fprintf(stdout, "  1000kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16\"\n");
+            fprintf(stdout, "   500kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32\"\n");
+            fprintf(stdout, "   250kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64\"\n");
             fprintf(stdout, "   125kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=255,nom_tseg2=64,nom_sjw=64\"\n");
             return 4;
         }
@@ -868,33 +874,38 @@ static int list_bitrates(BYTE op_mode)
     }
 }
 
-static uint64_t receive(TPCANHandle channel, int mode_time, int mode_id, int mode_data, int mode_ascii)
+static int64_t receive(TPCANHandle channel, int mode_time, int mode_id, int mode_data, int mode_ascii)
 {
     TPCANStatus status;
     TPCANMsg message;
     TPCANTimestamp timestamp;
 
-    uint64_t frames = 0;
+    int64_t frames = 0;
     uint64_t msec;
     struct msg_timestamp ts;
     unsigned char len, row, col, end, idx;
 
 #ifdef BLOCKING_READ
     int fdes = -1;
+    fd_set rdfs;
 
     if ((status = CAN_GetValue(channel, PCAN_RECEIVE_EVENT, &fdes, sizeof(int))) != PCAN_ERROR_OK) {
-        fprintf(stderr, "+++ error: CAN_GetValue PCAN_RECEIVE_EVENT returned 0x%X\n", status);
-        return 0;
+        fprintf(stderr, "+++ error: CAN_GetValue PCAN_RECEIVE_EVENT for PCAN-USB%u returned 0x%X\n", (channel - 0x50), status);
+        return -1;
     }
-    fd_set rdfs;
-    FD_ZERO(&rdfs);
-    FD_SET(fdes, &rdfs);
+    if ((fdes < 0) || (fdes >= FD_SETSIZE)) {
+        fprintf(stderr, "+++ error: CAN_GetValue PCAN_RECEIVE_EVENT returned invalid file descriptor %d\n", fdes);
+        return -1;
+    }
 #endif
     while (running) {
-        if ((status = CAN_Read(channel, &message, &timestamp)) == PCAN_ERROR_OK) {
+        status = CAN_Read(channel, &message, &timestamp);
+        if ((status & ~PCAN_ERROR_ANYBUSERR) == PCAN_ERROR_OK) {
             if (!(message.MSGTYPE & PCAN_MESSAGE_STATUS)) {
-                if (((message.ID < MAX_ID) && can_id[message.ID]) || ((message.ID >= MAX_ID) && can_id_xtd)) {
-                    fprintf(stdout, "%-7" PRIu64 " ", frames++);
+                if ((message.MSGTYPE & PCAN_MESSAGE_EXTENDED)
+                        ? can_id_xtd
+                        : ((message.ID < MAX_ID) && can_id[message.ID])) {
+                    fprintf(stdout, "%-10" PRIi64 " ", ++frames);
                     /* --- CAN 2. 0 time-stamp --- */
                     msec = ((unsigned long long)timestamp.millis_overflow << 32) + (unsigned long long)timestamp.millis;
                     ts.tv_sec = (long)(msec / 1000ull);
@@ -931,55 +942,66 @@ static uint64_t receive(TPCANHandle channel, int mode_time, int mode_id, int mod
                         }
                     }
                     else {
-//                        switch (mode_data) {
-//                            case MODE_DEC: fprintf(stdout, "dlc=%d", message.DLC); break;
-//                            case MODE_OCT: fprintf(stdout, "dlc=\\%03o", message.DLC); break;
-//                            case MODE_HEX: fprintf(stdout, "dlc=%02X", message.DLC); break;
-//                        }
                         fprintf(stdout, "Remote Transmit Request");
                     }
                     fprintf(stdout, "\n");
                 }
             }
         }
-        else if (status == PCAN_ERROR_QRCVEMPTY)
+        else if (status == PCAN_ERROR_QRCVEMPTY) {
 #ifdef BLOCKING_READ
-            select(fdes+1, &rdfs, NULL, NULL, NULL);
+            FD_ZERO(&rdfs);
+            FD_SET(fdes, &rdfs);
+            if (select(fdes+1, &rdfs, NULL, NULL, NULL) < 0) {
+                if (errno != EINTR) {
+                    perror("+++ error: ");
+                    return -1;
+                }
+            }
 #else
-            timer_delay(1);
+            (void)timer_delay(1);
 #endif
+        }
+        else {
+            fprintf(stderr, "+++ error: CAN_Read PCAN-USB%u returned 0x%X\n", (channel - 0x50), status);
+            return -1;
+        }
     }
     fprintf(stdout, "\n");
     return frames;
 }
 
-static uint64_t receive_fd(TPCANHandle channel, int mode_time, int mode_id, int mode_data, int mode_ascii)
+static int64_t receive_fd(TPCANHandle channel, int mode_time, int mode_id, int mode_data, int mode_ascii)
 {
     TPCANStatus status;
     TPCANMsgFD message;
     TPCANTimestampFD timestamp;
 
-    uint64_t frames = 0;
-//    uint64_t msec;
+    int64_t frames = 0;
     struct msg_timestamp ts;
     unsigned char len, row, col, end, idx;
 
 #ifdef BLOCKING_READ
     int fdes = -1;
+    fd_set rdfs;
 
     if ((status = CAN_GetValue(channel, PCAN_RECEIVE_EVENT, &fdes, sizeof(int))) != PCAN_ERROR_OK) {
-        fprintf(stderr, "+++ error: CAN_GetValue PCAN_RECEIVE_EVENT returned 0x%X\n", status);
-        return 0;
+        fprintf(stderr, "+++ error: CAN_GetValue PCAN_RECEIVE_EVENT for PCAN-USB%u returned 0x%X\n", (channel - 0x50), status);
+        return -1;
     }
-    fd_set rdfs;
-    FD_ZERO(&rdfs);
-    FD_SET(fdes, &rdfs);
+    if ((fdes < 0) || (fdes >= FD_SETSIZE)) {
+        fprintf(stderr, "+++ error: CAN_GetValue PCAN_RECEIVE_EVENT returned invalid file descriptor %d\n", fdes);
+        return -1;
+    }
 #endif
     while (running) {
-        if ((status = CAN_ReadFD(channel, &message, &timestamp)) == PCAN_ERROR_OK) {
+        status = CAN_ReadFD(channel, &message, &timestamp);
+        if ((status & ~PCAN_ERROR_ANYBUSERR) == PCAN_ERROR_OK) {
             if (!(message.MSGTYPE & PCAN_MESSAGE_STATUS)) {
-                if (((message.ID < MAX_ID) && can_id[message.ID]) || ((message.ID >= MAX_ID) && can_id_xtd)) {
-                    fprintf(stdout, "%-7" PRIu64 " ", frames++);
+                if ((message.MSGTYPE & PCAN_MESSAGE_EXTENDED)
+                        ? can_id_xtd
+                        : ((message.ID < MAX_ID) && can_id[message.ID])) {
+                    fprintf(stdout, "%-10" PRIi64 " ", ++frames);
                     /* --- CAN FD time-stamp --- */
                     ts.tv_sec = (long)(timestamp / 1000000ull);
                     ts.tv_usec = (long)(timestamp % 1000000ull);
@@ -1007,7 +1029,7 @@ static uint64_t receive_fd(TPCANHandle channel, int mode_time, int mode_id, int 
                                     msg_print_ascii(stdout, message.DATA[idx], mode_ascii);
                                 row += 1;
                                 if ((row * 8) < len)
-                                    msg_print_indent_fd(stdout, "\n\t", mode_id);
+                                    msg_print_indent_fd(stdout, "\n           ", mode_id);
                             }
                         }
                         else {
@@ -1016,23 +1038,30 @@ static uint64_t receive_fd(TPCANHandle channel, int mode_time, int mode_id, int 
                         }
                     }
                     else {
-//                        switch (mode_data) {
-//                            case MODE_DEC: fprintf(stdout, "dlc=%d", message.DLC); break;
-//                            case MODE_OCT: fprintf(stdout, "dlc=\\%03o", message.DLC); break;
-//                            case MODE_HEX: fprintf(stdout, "dlc=%02X", message.DLC); break;
-//                        }
                         fprintf(stdout, "Remote Transmit Request");
                     }
                     fprintf(stdout, "\n");
                 }
             }
         }
-        else if (status == PCAN_ERROR_QRCVEMPTY)
+        else if (status == PCAN_ERROR_QRCVEMPTY) {
 #ifdef BLOCKING_READ
-            select(fdes+1, &rdfs, NULL, NULL, NULL);
+            FD_ZERO(&rdfs);
+            FD_SET(fdes, &rdfs);
+            if (select(fdes+1, &rdfs, NULL, NULL, NULL) < 0) {
+                if (errno != EINTR) {
+                    perror("+++ error: ");
+                    return -1;
+                }
+            }
 #else
-            timer_delay(1);
+            (void)timer_delay(1);
 #endif
+        }
+        else {
+            fprintf(stderr, "+++ error: CAN_ReadFD PCAN-USB%u returned 0x%X\n", (channel - 0x50), status);
+            return -1;
+        }
     }
     fprintf(stdout, "\n");
     return frames;
@@ -1062,6 +1091,8 @@ static int get_exclusion(const char *arg)
             return 0;
         if (val == end)
             return 0;
+        if (id < 0)
+            return 0;
 
         if (id < MAX_ID)
             can_id[id] = 0;
@@ -1073,9 +1104,9 @@ static int get_exclusion(const char *arg)
                         last++;
                     else
                         last--;
-                    can_id[last] = 0;
+                    if ((0 <= last) && (last < MAX_ID))
+                        can_id[last] = 0;
                 }
-                /*last = -1; <<< dead store */
             }
             break;
         }
@@ -1086,7 +1117,8 @@ static int get_exclusion(const char *arg)
                         last++;
                     else
                         last--;
-                    can_id[last] = 0;
+                    if ((0 <= last) && (last < MAX_ID))
+                        can_id[last] = 0;
                 }
                 last = -1;
             }
@@ -1100,9 +1132,9 @@ static int get_exclusion(const char *arg)
     }
     if (inv) {
         for (i = 0; i < MAX_ID; i++)
-            can_id[i] = !can_id[i];
+            can_id[i] = can_id[i] ? 0 : 1;
     }
-    can_id_xtd = !inv;
+    can_id_xtd = inv ? 0 : 1;
     return 1;
 }
 

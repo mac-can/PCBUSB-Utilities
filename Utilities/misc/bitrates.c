@@ -4,7 +4,7 @@
  *
  *  purpose   :  CAN FD Bit-rates (Converter)
  *
- *  copyright :  (C) 2017-2023, UV Software, Berlin
+ *  copyright :  (C) 2017-2026, UV Software, Berlin
  *
  *  compiler  :  Microsoft Visual C/C++ Compiler
  *               Apple LLVM (clang) Compiler
@@ -25,9 +25,9 @@
  *
  *  @brief       CAN FD Bit-rates (Converter)
  *
- *  @author      $Author: makemake $
+ *  @author      $Author: quaoar $
  *
- *  @version     $Rev: 1089 $
+ *  @version     $Rev: 1633 $
  *
  *  @addtogroup  bit_rate
  *  @{
@@ -42,7 +42,15 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stddef.h>
+#include <errno.h>
 
+
+/*  -----------  options  ------------------------------------------------
+ */
+
+#ifndef BTR_FREQUENCY_PCANBASIC
+#define BTR_FREQUENCY_PCANBASIC  1
+#endif
 
 /*  -----------  defines  ------------------------------------------------
  */
@@ -110,6 +118,8 @@
 //not #if defined(_WIN32) || defined(_WIN64) because we have strncasecmp in mingw
 #define strncasecmp _strnicmp
 #define strcasecmp _stricmp
+#else
+#include <strings.h>
 #endif
 
 /*  -----------  types  --------------------------------------------------
@@ -148,32 +158,30 @@ static const unsigned short sja1000_btr0btr1[10] = {
 
 int btr_index_to_bit_rate_sja1000(long index, unsigned short *btr0btr1)
 {
-	if (index < 0)
-		index *= -1;
-	if (index > 9)
-		return 0;
-	if (!btr0btr1)
-		return 0;
-	*btr0btr1 = sja1000_btr0btr1[index];
-	return 1;
+    if (!btr0btr1 || (index < -9) || (index > 9))
+        return 0;
+    if (index < 0)
+        index *= -1;
+    *btr0btr1 = sja1000_btr0btr1[index];
+    return 1;
 }
 
 int btr_index_to_bit_timing_sja1000(long index, unsigned long *frequency, struct btr_bit_timing *btr_timing)
 {
-	unsigned short btr0btr1 = 0x0000;
+    unsigned short btr0btr1 = 0x0000;
 
-	if (!btr_timing)
-		return 0;
-	if (!btr_index_to_bit_rate_sja1000(index, &btr0btr1))
-		return 0;
-	if (frequency)
-		*frequency = BTR_FREQUENCY_SJA1000;
-	btr_timing->brp = BTR_BRP(btr0btr1);
-	btr_timing->tseg1 = BTR_TSEG1(btr0btr1);
-	btr_timing->tseg2 = BTR_TSEG2(btr0btr1);
-	btr_timing->sjw = BTR_SJW(btr0btr1);
-	btr_timing->sam = BTR_SAM(btr0btr1);
-	return 1;
+    if (!btr_timing)
+        return 0;
+    if (!btr_index_to_bit_rate_sja1000(index, &btr0btr1))
+        return 0;
+    if (frequency)
+        *frequency = BTR_FREQUENCY_SJA1000;
+    btr_timing->brp = BTR_BRP(btr0btr1) + 1u;
+    btr_timing->tseg1 = BTR_TSEG1(btr0btr1) + 1u;
+    btr_timing->tseg2 = BTR_TSEG2(btr0btr1) + 1u;
+    btr_timing->sjw = BTR_SJW(btr0btr1) + 1u;
+    btr_timing->sam = BTR_SAM(btr0btr1);
+    return 1;
 }
 
 unsigned long btr_calc_bit_rate_sja1000(unsigned short btr0btr1)
@@ -187,34 +195,6 @@ float btr_calc_sample_point_sja1000(unsigned short btr0btr1)
     return calc_sample_point((unsigned long)BTR_TSEG1(btr0btr1), (unsigned long)BTR_TSEG2(btr0btr1));
 }
 
-int btr_find_bit_timing_sja1000(unsigned long bit_rate, float sample_point, struct btr_bit_timing *bit_timing)
-{
-    unsigned long frequency = BTR_FREQUENCY_SJA1000;
-    unsigned short btr0btr1, i;
-
-    if(!bit_timing)
-        return 0;
-
-    if((sample_point < BTR_SJA1000_SP_MIN) || (BTR_SJA1000_SP_MAX < sample_point))
-        return 0;
-
-    for(i = BTR_SJA1000_BRP_MIN; i <= BTR_SJA1000_BRP_MAX; i++) {
-        bit_timing->brp = i;
-        bit_timing->tseg1 = (unsigned long)(((float)frequency * sample_point) / (float)(bit_rate * i)) - 1u;
-        bit_timing->tseg2 = (unsigned long)(((float)(1u + bit_timing->tseg1) / sample_point) - (float)(2u + bit_timing->tseg1)) + 1u;
-        bit_timing->sjw = 1u;
-        bit_timing->sam = 0u;
-        btr0btr1 = BTR_BTR0BTR1((bit_timing->sjw - 1u),
-                                (bit_timing->brp - 1u),
-                                (bit_timing->sam),
-                                (bit_timing->tseg2 - 1u),
-                                (bit_timing->tseg1 - 1u));
-        if(bit_rate == btr_calc_bit_rate_sja1000(btr0btr1))
-            return 1;
-    }
-    return 0;
-}
-
 unsigned long btr_calc_bit_rate_nominal(const struct btr_bit_timing *bit_timing, unsigned long frequency)
 {
     if(!bit_timing)
@@ -223,15 +203,15 @@ unsigned long btr_calc_bit_rate_nominal(const struct btr_bit_timing *bit_timing,
     if(((BTR_NOMINAL_BRP_MIN <= bit_timing->brp) && (bit_timing->brp <= BTR_NOMINAL_BRP_MAX)) &&
        ((BTR_NOMINAL_TSEG1_MIN <= bit_timing->tseg1) && (bit_timing->tseg1 <= BTR_NOMINAL_TSEG1_MAX)) &&
        ((BTR_NOMINAL_TSEG2_MIN <= bit_timing->tseg2) && (bit_timing->tseg2 <= BTR_NOMINAL_TSEG2_MAX)) &&
-#ifndef _BTR_FREQUENCY_PCANBasic
-       ((BTR_FREQUENCY_MIN <= frequency) && (frequency <= BTR_FREQUENCY_MAX)))
-#else
+#if (defined(BTR_FREQUENCY_PCANBASIC) && BTR_FREQUENCY_PCANBASIC == 1)
        ((BTR_FREQUENCY_80MHz == frequency) ||
         (BTR_FREQUENCY_60MHz == frequency) ||
         (BTR_FREQUENCY_40MHz == frequency) ||
         (BTR_FREQUENCY_30MHz == frequency) ||
         (BTR_FREQUENCY_24MHz == frequency) ||
         (BTR_FREQUENCY_20MHz == frequency)))
+#else
+       ((BTR_FREQUENCY_MIN <= frequency) && (frequency <= BTR_FREQUENCY_MAX)))
 #endif
         return calc_bit_rate((bit_timing->brp - 1u), (bit_timing->tseg1 - 1u), (bit_timing->tseg2 - 1u), frequency);
     else
@@ -250,43 +230,6 @@ float btr_calc_sample_point_nominal(const struct btr_bit_timing *bit_timing)
         return 0.0;
 }
 
-int btr_find_bit_timing_nominal(unsigned long bit_rate, float sample_point, unsigned long frequency, struct btr_bit_timing *bit_timing, unsigned long options)
-{
-    unsigned short i;
-
-    if(!bit_timing)
-        return 0;
-
-    if((sample_point < BTR_NOMINAL_SP_MIN) || (BTR_NOMINAL_SP_MAX < sample_point))
-        return 0;
-    if((frequency < BTR_FREQUENCY_MIN) || (BTR_FREQUENCY_MAX < frequency))
-        return 0;
-
-    if((options & BTR_OPTION_TQ_MASK) == BTR_OPTION_TQ_MANY) {
-        for(i = BTR_NOMINAL_BRP_MAX; i >= BTR_NOMINAL_BRP_MIN; i--) {
-            bit_timing->brp = i;
-            bit_timing->tseg1 = (unsigned long)(((float)frequency * sample_point) / (float)(bit_rate * i)) - 1u;
-            bit_timing->tseg2 = (unsigned long)(((float)(1u + bit_timing->tseg1) / sample_point) - (float)(2u + bit_timing->tseg1)) + 1u;
-            bit_timing->sjw = BTR_NOMINAL_SJW_MIN;
-            bit_timing->sam = BTR_NOMINAL_SAM_MIN;
-            if(bit_rate == btr_calc_bit_rate_nominal(bit_timing, frequency))
-                return 1;
-        }
-    }
-    else {
-        for(i = BTR_NOMINAL_BRP_MIN; i <= BTR_NOMINAL_BRP_MAX; i++) {
-            bit_timing->brp = i;
-            bit_timing->tseg1 = (unsigned long)(((float)frequency * sample_point) / (float)(bit_rate * i)) - 1u;
-            bit_timing->tseg2 = (unsigned long)(((float)(1u + bit_timing->tseg1) / sample_point) - (float)(2u + bit_timing->tseg1)) + 1u;
-            bit_timing->sjw = BTR_NOMINAL_SJW_MIN;
-            bit_timing->sam = BTR_NOMINAL_SAM_MIN;
-            if(bit_rate == btr_calc_bit_rate_nominal(bit_timing, frequency))
-                return 1;
-        }
-    }
-    return 0;
-}
-
 unsigned long btr_calc_bit_rate_data(const struct btr_bit_timing *bit_timing, unsigned long frequency)
 {
     if(!bit_timing)
@@ -295,15 +238,15 @@ unsigned long btr_calc_bit_rate_data(const struct btr_bit_timing *bit_timing, un
     if(((BTR_DATA_BRP_MIN <= bit_timing->brp) && (bit_timing->brp <= BTR_DATA_BRP_MAX)) &&
        ((BTR_DATA_TSEG1_MIN <= bit_timing->tseg1) && (bit_timing->tseg1 <= BTR_DATA_TSEG1_MAX)) &&
        ((BTR_DATA_TSEG2_MIN <= bit_timing->tseg2) && (bit_timing->tseg2 <= BTR_DATA_TSEG2_MAX)) &&
-#ifndef _BTR_FREQUENCY_PCANBasic
-       ((BTR_FREQUENCY_MIN <= frequency) && (frequency <= BTR_FREQUENCY_MAX)))
-#else
+#if (defined(BTR_FREQUENCY_PCANBASIC) && BTR_FREQUENCY_PCANBASIC == 1)
        ((BTR_FREQUENCY_80MHz == frequency) ||
         (BTR_FREQUENCY_60MHz == frequency) ||
         (BTR_FREQUENCY_40MHz == frequency) ||
         (BTR_FREQUENCY_30MHz == frequency) ||
         (BTR_FREQUENCY_24MHz == frequency) ||
         (BTR_FREQUENCY_20MHz == frequency)))
+#else
+       ((BTR_FREQUENCY_MIN <= frequency) && (frequency <= BTR_FREQUENCY_MAX)))
 #endif
         return calc_bit_rate((bit_timing->brp - 1u), (bit_timing->tseg1 - 1u), (bit_timing->tseg2 - 1u), frequency);
     else
@@ -322,43 +265,6 @@ float btr_calc_sample_point_data(const struct btr_bit_timing *bit_timing)
         return 0.0;
 }
 
-int btr_find_bit_timing_data(unsigned long bit_rate, float sample_point, unsigned long frequency, struct btr_bit_timing *bit_timing, unsigned long options)
-{
-    unsigned short i;
-
-    if(!bit_timing)
-        return 0;
-
-    if((sample_point < BTR_DATA_SP_MIN) || (BTR_DATA_SP_MAX < sample_point))
-        return 0;
-    if((frequency < BTR_FREQUENCY_MIN) || (BTR_FREQUENCY_MAX < frequency))
-        return 0;
-
-    if((options & BTR_OPTION_TQ_MASK) == BTR_OPTION_TQ_MANY) {
-        for(i = BTR_DATA_BRP_MAX; i >= BTR_DATA_BRP_MIN; i--) {
-            bit_timing->brp = i;
-            bit_timing->tseg1 = (unsigned long)(((float)frequency * sample_point) / (float)(bit_rate * i)) - 1u;
-            bit_timing->tseg2 = (unsigned long)(((float)(1u + bit_timing->tseg1) / sample_point) - (float)(2u + bit_timing->tseg1)) + 1u;
-            bit_timing->sjw = BTR_DATA_SJW_MIN;
-            bit_timing->sam = 0u;
-            if(bit_rate == btr_calc_bit_rate_data(bit_timing, frequency))
-                return 1;
-        }
-    }
-    else {
-        for(i = BTR_DATA_BRP_MIN; i <= BTR_DATA_BRP_MAX; i++) {
-            bit_timing->brp = i;
-            bit_timing->tseg1 = (unsigned long)(((float)frequency * sample_point) / (float)(bit_rate * i)) - 1u;
-            bit_timing->tseg2 = (unsigned long)(((float)(1u + bit_timing->tseg1) / sample_point) - (float)(2u + bit_timing->tseg1)) + 1u;
-            bit_timing->sjw = BTR_DATA_SJW_MIN;
-            bit_timing->sam = 0u;
-            if(bit_rate == btr_calc_bit_rate_data(bit_timing, frequency))
-                return 1;
-        }
-    }
-    return 0;
-}
-
 int btr_string_to_bit_timing(const char *bit_rate, 
                              unsigned long *frequency, 
                              struct btr_bit_timing *btr_nominal, 
@@ -366,14 +272,19 @@ int btr_string_to_bit_timing(const char *bit_rate,
 {
     char str[1000], *ptr;
     char *key, *value;
-    unsigned long tmp = 0u;
-#if (0)
-    unsigned long nom_speed = 0;
-    unsigned long data_speed = 0;
-    float nom_sample_point = 0.0;
-    float data_sample_point = 0.0;
-    float tmp_float = 0.0;
-#endif
+    unsigned long number;
+    
+    int f_clock = 0;
+    int nom_brp = 0;
+    int nom_tseg1 = 0;
+    int nom_tseg2 = 0;
+    int nom_sjw = 0;
+    int nom_sam = 0;
+    int data_brp = 0;
+    int data_tseg1 = 0;
+    int data_tseg2 = 0;
+    int data_sjw = 0;
+    int data_ssp_offset = 0;
 
     if(!bit_rate)
         return 0;
@@ -390,8 +301,7 @@ int btr_string_to_bit_timing(const char *bit_rate,
 
     if(strlen(bit_rate) > 999)
         return 0;
-    strcpy(str, bit_rate);
-    ptr = str;
+    ptr = strcpy(str, bit_rate);
 
     while(*ptr != '\0') {
         // skip blanks and scan: <key> '='
@@ -405,29 +315,19 @@ int btr_string_to_bit_timing(const char *bit_rate,
         if(!(ptr = scan_value(value)))
             return 0;
         // evaluate <key> '=' <value> [',']
-        if(strlen(value) == 0 || strlen(value) > 8)
+        if(strlen(value) == 0)
             return 0;
-#if (1)
-        // convert <value> = [0-9]+ and less or equal '99999999'
-        tmp = (unsigned long)strtol(value, NULL, 10);
-#else
-        if(strchr(value, '.') == NULL) {
-            tmp = (unsigned long)strtol(value, NULL, 10);
-            tmp_float = 0.0;
-        } else {
-            tmp_float = (float)strtof(value, NULL) / 100.0f;
-            tmp = 0;
-        }
-#endif
+        // convert <value> = [0-9]+
+        errno = 0;
+        number = (unsigned long)strtol(value, NULL, 10);
+        if (errno)
+            return 0;
+
         // f_clock: (80000000, 60000000, 40000000, 30000000, 24000000, 20000000)
         if(!strcasecmp(key, "f_clock")) {
-#ifndef _BTR_FREQUENCY_PCANBasic
-            if((BTR_FREQUENCY_MIN <= tmp) && (tmp <= BTR_FREQUENCY_MAX))
-                *frequency = (unsigned long)tmp;
-            else
-                return 0;
-#else
-            switch(tmp) {
+            f_clock++;
+#if (defined(BTR_FREQUENCY_PCANBASIC) && BTR_FREQUENCY_PCANBASIC == 1)
+            switch(number) {
                 case 80000000ul: *frequency = 80000000ul; break;
                 case 60000000ul: *frequency = 60000000ul; break;
                 case 40000000ul: *frequency = 40000000ul; break;
@@ -436,17 +336,18 @@ int btr_string_to_bit_timing(const char *bit_rate,
                 case 20000000ul: *frequency = 20000000ul; break;
                 default: return 0;
             }
+#else
+            if((BTR_FREQUENCY_MIN <= number) && (number <= BTR_FREQUENCY_MAX))
+                *frequency = (unsigned long)number;
+            else
+                return 0;
 #endif
         }
         // f_clock_mhz: (80, 60, 40, 30, 24, 20)
         else if(!strcasecmp(key, "f_clock_mhz")) {
-#ifndef _BTR_FREQUENCY_PCANBasic
-            if((BTR_FREQUENCY_MHZ_MIN <= tmp) && (tmp <= BTR_FREQUENCY_MHZ_MAX))
-                *frequency = (unsigned long)tmp * 1000000ul;
-            else
-                return 0;
-#else
-            switch(tmp) {
+            f_clock++;
+#if (defined(BTR_FREQUENCY_PCANBASIC) && BTR_FREQUENCY_PCANBASIC == 1)
+            switch(number) {
                 case 80ul: *frequency = 80000000ul; break;
                 case 60ul: *frequency = 60000000ul; break;
                 case 40ul: *frequency = 40000000ul; break;
@@ -455,146 +356,105 @@ int btr_string_to_bit_timing(const char *bit_rate,
                 case 20ul: *frequency = 20000000ul; break;
                 default: return 0;
             }
+#else
+            if((BTR_FREQUENCY_MHZ_MIN <= number) && (number <= BTR_FREQUENCY_MHZ_MAX))
+                *frequency = (unsigned long)number * 1000000ul;
+            else
+                return 0;
 #endif
         }
         // nom_brp: 1..1024
         else if(!strcasecmp(key, "nom_brp")) {
-            if((BTR_NOMINAL_BRP_MIN <= tmp) && (tmp <= BTR_NOMINAL_BRP_MAX))
-                btr_nominal->brp = (unsigned short)tmp;
+            nom_brp++;
+            if((BTR_NOMINAL_BRP_MIN <= number) && (number <= BTR_NOMINAL_BRP_MAX))
+                btr_nominal->brp = (unsigned short)number;
             else
                 return 0;
         }
         // nom_tseg1: 1..256
         else if(!strcasecmp(key, "nom_tseg1")) {
-            if((BTR_NOMINAL_TSEG1_MIN <= tmp) && (tmp <= BTR_NOMINAL_TSEG1_MAX))
-                btr_nominal->tseg1 = (unsigned short)tmp;
+            nom_tseg1++;
+            if((BTR_NOMINAL_TSEG1_MIN <= number) && (number <= BTR_NOMINAL_TSEG1_MAX))
+                btr_nominal->tseg1 = (unsigned short)number;
             else
                 return 0;
         }
         // nom_tseg2: 1..128
         else if(!strcasecmp(key, "nom_tseg2")) {
-            if((BTR_NOMINAL_TSEG2_MIN <= tmp) && (tmp <= BTR_NOMINAL_TSEG2_MAX))
-                btr_nominal->tseg2 = (unsigned short)tmp;
+            nom_tseg2++;
+            if((BTR_NOMINAL_TSEG2_MIN <= number) && (number <= BTR_NOMINAL_TSEG2_MAX))
+                btr_nominal->tseg2 = (unsigned short)number;
             else
                 return 0;
         }
         // nom_sjw: 1..128
         else if(!strcasecmp(key, "nom_sjw")) {
-            if((BTR_NOMINAL_SJW_MIN <= tmp) && (tmp <= BTR_NOMINAL_SJW_MAX))
-                btr_nominal->sjw = (unsigned short)tmp;
+            nom_sjw++;
+            if((BTR_NOMINAL_SJW_MIN <= number) && (number <= BTR_NOMINAL_SJW_MAX))
+                btr_nominal->sjw = (unsigned short)number;
             else
                 return 0;
         }
         // nom_sam: (none)
         else if(!strcasecmp(key, "nom_sam")) {
-            if(tmp >= BTR_NOMINAL_SAM_MAX)  // not relevant for CAN FD
+            nom_sam++;
+            if(number >= BTR_NOMINAL_SAM_MAX)  // not relevant for CAN FD
                 btr_nominal->sam = (unsigned char)1;
             else
                 btr_nominal->sam = (unsigned char)0;
         }
         // data_brp: 1..1024
         else if(!strcasecmp(key, "data_brp")) {
-            if((BTR_DATA_BRP_MIN <= tmp) && (tmp <= BTR_DATA_BRP_MAX))
-                btr_data->brp = (unsigned short)tmp;
+            data_brp++;
+            if((BTR_DATA_BRP_MIN <= number) && (number <= BTR_DATA_BRP_MAX))
+                btr_data->brp = (unsigned short)number;
             else
                 return 0;
         }
         // data_tseg1: 1..32
         else if(!strcasecmp(key, "data_tseg1")) {
-            if((BTR_DATA_TSEG1_MIN <= tmp) && (tmp <= BTR_DATA_TSEG1_MAX))
-                btr_data->tseg1 = (unsigned short)tmp;
+            data_tseg1++;
+            if((BTR_DATA_TSEG1_MIN <= number) && (number <= BTR_DATA_TSEG1_MAX))
+                btr_data->tseg1 = (unsigned short)number;
             else
                 return 0;
         }
         // data_tseg2: 1..16
         else if(!strcasecmp(key, "data_tseg2")) {
-            if((BTR_DATA_TSEG2_MIN <= tmp) && (tmp <= BTR_DATA_TSEG2_MAX))
-                btr_data->tseg2 = (unsigned short)tmp;
+            data_tseg2++;
+            if((BTR_DATA_TSEG2_MIN <= number) && (number <= BTR_DATA_TSEG2_MAX))
+                btr_data->tseg2 = (unsigned short)number;
             else
                 return 0;
         }
         // data_sjw: 1..16
         else if(!strcasecmp(key, "data_sjw")) {
-            if((BTR_DATA_SJW_MIN <= tmp) && (tmp <= BTR_DATA_SJW_MAX))
-                btr_data->sjw = (unsigned short)tmp;
+            data_sjw++;
+            if((BTR_DATA_SJW_MIN <= number) && (number <= BTR_DATA_SJW_MAX))
+                btr_data->sjw = (unsigned short)number;
             else
                 return 0;
         }
         // data_ssp_offset: (none)
         else if(!strcasecmp(key, "data_ssp_offset")) {
-            // not used
+            data_ssp_offset++;
+            // not used anymore
         }
-#if (0)
-        // nom_speed: 1000..2000000
-        else if(!strcasecmp(key, "nom_speed")) {
-            if(tmp < 1000ul)
-                tmp *= 1000ul;
-            if((BTR_NOMINAL_SPEED_MIN <= tmp) && (tmp <= BTR_NOMINAL_SPEED_MAX))
-                nom_speed = (unsigned long)tmp;
-            else
-                return 0;
-        }
-        // nom_sp: 0.05..1.00
-        else if(!strcasecmp(key, "nom_sp")) {
-            if(tmp_float == 0.0)
-                tmp_float = (float)tmp / 100.0f;
-            if((BTR_NOMINAL_SP_MIN <= tmp_float) && (tmp_float <= BTR_NOMINAL_SP_MAX))
-                nom_sample_point = tmp_float;
-            else
-                return 0;
-        }
-        // data_speed: 1000..12000000
-        else if(!strcasecmp(key, "data_speed")) {
-            if(tmp < 100ul)
-                tmp *= 1000000ul;
-            if(tmp < 1000ul)
-                tmp *= 1000ul;
-            if((BTR_DATA_SPEED_MIN <= tmp) && (tmp <= BTR_DATA_SPEED_MAX))
-                data_speed = (unsigned long)tmp;
-            else
-                return 0;
-        }
-        // data_sp: 0.1..1.0
-        else if(!strcasecmp(key, "data_sp")) {
-            if(tmp_float == 0.0)
-                tmp_float = (float)tmp / 100.0f;
-            if((BTR_DATA_SP_MIN <= tmp_float) && (tmp_float <= BTR_DATA_SP_MAX))
-                data_sample_point = tmp_float;
-            else
-                return 0;
-        }
-#endif
         else {
             // unknown key
             return 0;
         }
     }
-    if(*frequency) {
-#if (0)
-        /* f_clock=<freq>,nom_speed=<nom_speed>,nom_sp=<nom_sample_point>[,data_speed=<data_speed>,data_sp=<data_sample_point>] */
-        if((nom_speed && (nom_sample_point != 0.0)) &&
-           !((btr_nominal->brp || btr_nominal->tseg1 || btr_nominal->tseg2 || btr_nominal->sjw || btr_nominal->sam) ||
-             (btr_data->brp || btr_data->tseg1 || btr_data->tseg2 || btr_data->sjw))) {
-            if(!btr_find_bit_timing_nominal(nom_speed, nom_sample_point, *frequency, btr_nominal, BTR_OPTION_TQ_FEW))
-                return 0;
-            if(data_speed && (data_sample_point != 0.0)) {
-                if(!btr_find_bit_timing_data(data_speed, data_sample_point, *frequency, btr_data, BTR_OPTION_TQ_FEW))
-                    return 0;
-            }
-            else if(data_speed || (data_sample_point != 0.0))
-                return 0;
-        }
-        else if(nom_speed || (nom_sample_point != 0.0))
-            return 0;
-#endif
-        /* f_clock=<freq>,nom_brp=<nom_brp>,nom_tseg1=<nom_tseg1>,nom_tseg2=<nom_tseg2>,nom_sjw=<nom_sjw>[,nom_sam=<nom_sam>]
-                        [,data_brp=<data_brp>,data_tseg1=<data_tseg1>,data_tseg2=<data_tseg2>,data_sjw=<data_sjw>] */
-        if((btr_nominal->brp && btr_nominal->tseg1 && btr_nominal->tseg2 && btr_nominal->sjw) &&
-           ((btr_data->brp && btr_data->tseg1 && btr_data->tseg2 && btr_data->sjw) ||
-            (!btr_data->brp && !btr_data->tseg1 && !btr_data->tseg2 && !btr_data->sjw)))
-            return 1;
-    }
-    return 0;
+    // (§1) frequency  :  either "f_clock" or "f_clock_mhz" must be specified
+    // (§2) nominal    :  all fields must be specified, "nom_sam" is optional
+    // (§3) data phase :  all fields or no field must be specified
+    if((f_clock == 1) &&
+       ((nom_brp == 1) && (nom_tseg1 == 1) && (nom_tseg2 == 1) && (nom_sjw == 1) && (nom_sam <= 1)) &&
+       (((data_brp == 1) && (data_tseg1 == 1) && (data_tseg2 == 1) && (data_sjw == 1) && (data_ssp_offset <= 1)) ||
+        ((data_brp == 0) && (data_tseg1 == 0) && (data_tseg2 == 0) && (data_sjw == 0) && (data_ssp_offset == 0))))
+        return 1;
+    else
+        return 0;
 }
 
 /*  -----------  local functions  ---------------------------------------

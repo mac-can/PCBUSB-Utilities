@@ -2,7 +2,7 @@
 #	CAN Utilities for PEAK-System PCAN USB Interfaces (macOS, x86_64 & arm64)
 #
 #	Copyright (c) 2005-2010 Uwe Vogt, UV Software, Friedrichshafen
-#	Copyright (c) 2012-2025 Uwe Vogt, UV Software, Berlin (info@mac-can.com)
+#	Copyright (c) 2012-2026 Uwe Vogt, UV Software, Berlin (info@mac-can.com)
 #
 #	These utilities are free software; you can redistribute it and/or modify
 #	it under the terms of the GNU General Public License as published by

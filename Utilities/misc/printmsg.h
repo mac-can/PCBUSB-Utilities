@@ -32,9 +32,9 @@
   *
   *  @brief       Print CAN Messages (Monitor)
   *
-  *  @author      $Author: neptune $
+  *  @author      $Author: eris $
   *
-  *  @version     $Rev: 589 $
+  *  @version     $Rev: 1629 $
   *
   *  @defgroup    print_msg Print CAN Messages (Monitor)
   *  @{
