@@ -23,22 +23,27 @@ all:
 	@echo "\033[1mBuilding my beloved CAN Utilities...\033[0m"
 	$(MAKE) -C can_test $@
 	$(MAKE) -C can_moni $@
+	$(MAKE) -C can_send $@
 
 clean:
 	$(MAKE) -C can_test $@
 	$(MAKE) -C can_moni $@
+	$(MAKE) -C can_send $@
 
 pristine:
 	$(MAKE) -C can_test $@
 	$(MAKE) -C can_moni $@
+	$(MAKE) -C can_send $@
 
 install:
 #	$(MAKE) -C can_test $@
 #	$(MAKE) -C can_moni $@
+#	$(MAKE) -C can_send $@
 
 check:
 	$(MAKE) -C can_test $@ 2> checker_test.txt
 	$(MAKE) -C can_moni $@ 2> checker_moni.txt
+	$(MAKE) -C can_send $@ 2> checker_send.txt
 
 build_no:
 	@./build_no.sh
