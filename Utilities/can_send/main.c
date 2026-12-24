@@ -686,12 +686,15 @@ static void send_messages(TPCANHandle channel) {
             (void)timer_restart(TIMER_GPT0, TX_TIMEOUT);
             // send message, retry when busy
             do {
-                status = CAN_Write(channel, &message) & (~PCAN_ERROR_ANYBUSERR | PCAN_ERROR_BUSOFF);
-            } while ((status == PCAN_ERROR_QXMTFULL) && !timer_timeout(TIMER_GPT0) && running);
+                status = CAN_Write(channel, &message);
+            } while (((status & ~PCAN_ERROR_ANYBUSERR) == PCAN_ERROR_QXMTFULL) && !timer_timeout(TIMER_GPT0) && running);
             // abort on error
-            if (status != PCAN_ERROR_OK) {
+            if ((status & ~PCAN_ERROR_ANYBUSERR)  != PCAN_ERROR_OK) {
                 fprintf(stderr, "! Sorry, the message could not be sent (error=%i)\n", status);
                 break;
+            }
+            if ((status & PCAN_ERROR_ANYBUSERR) != 0) {
+                fprintf(stderr, "! Warning: the message was sent with a bus error (error=%i)\n", status);
             }
             // // t1 timestamp - end of journey
             // dt = CTimer::DiffTimeInUsec(t0, CTimer::GetTime());
@@ -759,12 +762,15 @@ static void send_fd_messages(TPCANHandle channel) {
             (void)timer_restart(TIMER_GPT0, TX_TIMEOUT);
             // send message, retry when busy
             do {
-                status = CAN_WriteFD(channel, &message) & (~PCAN_ERROR_ANYBUSERR | PCAN_ERROR_BUSOFF);
-            } while ((status == PCAN_ERROR_QXMTFULL) && !timer_timeout(TIMER_GPT0) && running);
+                status = CAN_WriteFD(channel, &message);
+            } while (((status & ~PCAN_ERROR_ANYBUSERR) == PCAN_ERROR_QXMTFULL) && !timer_timeout(TIMER_GPT0) && running);
             // abort on error
-            if (status != PCAN_ERROR_OK) {
+            if ((status & ~PCAN_ERROR_ANYBUSERR) != PCAN_ERROR_OK) {
                 fprintf(stderr, "! Sorry, the message could not be sent (error=%i)\n", status);
                 break;
+            }
+            if ((status & PCAN_ERROR_ANYBUSERR) != 0) {
+                fprintf(stderr, "! Warning: the message was sent with a bus error (error=%i)\n", status);
             }
             // // t1 timestamp - end of journey
             // dt = CTimer::DiffTimeInUsec(t0, CTimer::GetTime());
@@ -965,7 +971,7 @@ static int parse_msg_fd(const char *str, TPCANMsgFD *msg, uint32_t *cnt, uint32_
         }
         /* map CAN FD flags */
         char flags = CHR2HEX(*ptr);
-        if ((flags < CANFD_FDF || flags > (CANFD_FDF | CANFD_BRS | CANFD_ESI)) {
+        if ((flags < CANFD_FDF) || (flags > (CANFD_FDF | CANFD_BRS | CANFD_ESI))) {
             return -1;
         }
         msg->MSGTYPE |= (flags & CANFD_FDF) ? PCAN_MESSAGE_FD : 0;
