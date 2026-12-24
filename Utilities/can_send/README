@@ -1,0 +1,79 @@
+CAN Sender for PEAK-System PCAN USB Interfaces (macOS, x86_64 & arm64)
+
+Copyright (c) 2025-2026 by Uwe Vogt, UV Software, Berlin.
+
+`can_send` is a command line tool to send CAN messages that are entered at the
+program prompt. The syntax is taken from the Linux SocketCAN utilities; see
+https://github.com/linux-can/can-utils/tree/master.
+
+Usage: can_send <interface> [<option>...]
+Options:
+ -m, --mode=(CCF|FDF[+BRS])    CAN operation mode: CAN CC or CAN FD
+ -b, --baudrate=<baudrate>     CAN bit-timing in kbps (default=250)
+     --bitrate=<bit-rate>      CAN bit-rate settings (as key/value list)
+ -v, --verbose                 show detailed bit-rate settings
+     --trace=(ON|OFF)          write a trace file (default=OFF)
+     --list-bitrates[=<mode>]  list standard bit-rate settings and exit
+ -L, --list-boards             list all supported CAN interfaces and exit
+ -T, --test-boards             list all available CAN interfaces and exit
+ -h, --help                    display this help screen and exit
+     --version                 show version information and exit
+Arguments:
+  <id>           CAN identifier (11-bit or 29-bit)
+  <interface>    CAN interface board (list all with /LIST)
+  <baudrate>     CAN baud rate index (default=3):
+                 0 = 1000 kbps
+                 1 = 800 kbps
+                 2 = 500 kbps
+                 3 = 250 kbps
+                 4 = 125 kbps
+                 5 = 100 kbps
+                 6 = 50 kbps
+                 7 = 20 kbps
+                 8 = 10 kbps
+  <bitrate>      comma-separated key/value list:
+                 f_clock=<value>      frequency in Hz or
+                 f_clock_mhz=<value>  frequency in MHz
+                 nom_brp=<value>      bit-rate prescaler (nominal)
+                 nom_tseg1=<value>    time segment 1 (nominal)
+                 nom_tseg2=<value>    time segment 2 (nominal)
+                 nom_sjw=<value>      sync. jump width (nominal)
+                 nom_sam=<value>      sampling (only SJA1000)
+                 data_brp=<value>     bit-rate prescaler (FD data)
+                 data_tseg1=<value>   time segment 1 (FD data)
+                 data_tseg2=<value>   time segment 2 (FD data)
+                 data_sjw=<value>     sync. jump width (FD data)
+Syntax:
+ <can_frame>:
+  <can_id>#{data}          for CAN CC data frames
+  <can_id>#R{len}          for CAN CC remote frames
+  <can_id>##<flags>{data}  for CAN FD data frames (up to 64 bytes)
+ <can_id>:
+  3  ASCII hex-chars (0 .. F) for Standard frame format (SFF) or
+  8  ASCII hex-chars (0 .. F) for eXtended frame format (EFF)
+ {data}:
+  0 .. 8   ASCII hex-values in CAN CC mode (optionally separated by '.') or
+  0 .. 64  ASCII hex-values in CAN FD mode (optionally separated by '.')
+ {len}:
+  an optional 0 .. 8 value as RTR frames can contain a valid DLC field
+ <flags>:
+  one ASCII hex-char (0 .. F) which defines CAN FD flags:
+    4 = FDF               for CAN FD frame format
+    5 = FDF and BRS       for CAN FD with Bit Rate Switch
+    6 = FDF and ESI       for CAN FD with Error State Indicator
+    7 = FDF, BRS and ESI  all together now
+Hazard note:
+  If you connect your CAN device to a real CAN network when using this program,
+  you might damage your application.
+License type:
+  This software is freeware without any warranty or support!
+Change log:
+- Version 0.6 SR3 of December 24, 2026:
+  Initial revision
+  Compiled against PCBUSB v0.13.1 sources as Universal macOS Binary
+Known bugs and caveats:
+- See documentation of PCBUSB library for known bugs and caveats
+  in the underlying library. 
+Contact:
+  E-Mail: mailto:info@mac-can.com
+  Internet: https://www.mac-can.com

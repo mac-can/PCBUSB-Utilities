@@ -7,7 +7,7 @@
  *  copyright :  (c) 2005-2012 by UV Software, Friedrichshafen
  *               (c) 2013-2026 by UV Software, Berlin
  *
- *  revision  :  $Rev: 2231 $ of $Date: 2026-12-22 21:01:14 +0100 (Di, 22 Dez 2026) $
+ *  revision  :  $Rev: 2235 $ of $Date: 2026-12-23 20:47:59 +0100 (Mi, 23 Dez 2026) $
  * 
  *  author(s) :  Uwe Vogt, UV Software
  *
@@ -244,7 +244,7 @@ int main(int argc, char *argv[])
     UINT64 filter = 0U;
     int64_t frames = 0;
     /* Default Bit-rate */
-    TPCANBitrateFD bitrate = "f_clock_mhz=80,nom_brp=2,nom_tseg1=127,nom_tseg2=32,nom_sjw=32,data_brp=2,data_tseg1=15,data_tseg2=4,data_sjw=4";
+    TPCANBitrateFD bitrate = "f_clock_mhz=80,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=2,data_tseg1=14,data_tseg2=5,data_sjw=5";
     long unsigned freq = 0; struct btr_bit_timing slow, fast;
 
     struct option long_options[] = {
@@ -951,21 +951,21 @@ static int list_bitrates(BYTE op_mode)
     if (op_mode & PCAN_MESSAGE_FD) {
         if (op_mode & PCAN_MESSAGE_BRS) {
             fprintf(stdout, "Bitrates - CAN FD with Bit-rate Switching (BRS):\n");
-            fprintf(stdout, "  1000kbps@80.0%%:8000kbps@60.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16,data_brp=1,data_tseg1=5,data_tseg2=4,data_sjw=4\"\n");
-            fprintf(stdout, "  1000kbps@80.0%%:5000kbps@62.5%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16,data_brp=1,data_tseg1=9,data_tseg2=6,data_sjw=6\"\n");
-            fprintf(stdout, "   500kbps@80.0%%:4000kbps@70.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32,data_brp=1,data_tseg1=13,data_tseg2=6,data_sjw=6\"\n");
-            fprintf(stdout, "   500kbps@80.0%%:2000kbps@75.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32,data_brp=2,data_tseg1=14,data_tseg2=5,data_sjw=5\"\n");
-            fprintf(stdout, "   250kbps@80.0%%:2000kbps@75.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=2,data_tseg1=14,data_tseg2=5,data_sjw=5\"\n");
-            fprintf(stdout, "   250kbps@80.0%%:1000kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=4,data_tseg1=15,data_tseg2=4,data_sjw=4\"\n");
-            fprintf(stdout, "   125kbps@80.0%%:1000kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=4,data_tseg1=15,data_tseg2=4,data_sjw=4\"\n");
+            fprintf(stdout, "  1000kbps@80.0%%:8000kbps@60.0%%=\"f_clock_mhz=80,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16,data_brp=1,data_tseg1=5,data_tseg2=4,data_sjw=4\"\n");
+            fprintf(stdout, "  1000kbps@80.0%%:5000kbps@62.5%%=\"f_clock_mhz=80,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16,data_brp=1,data_tseg1=9,data_tseg2=6,data_sjw=6\"\n");
+            fprintf(stdout, "   500kbps@80.0%%:4000kbps@70.0%%=\"f_clock_mhz=80,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32,data_brp=1,data_tseg1=13,data_tseg2=6,data_sjw=6\"\n");
+            fprintf(stdout, "   500kbps@80.0%%:2000kbps@75.0%%=\"f_clock_mhz=80,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32,data_brp=2,data_tseg1=14,data_tseg2=5,data_sjw=5\"\n");
+            fprintf(stdout, "   250kbps@80.0%%:2000kbps@75.0%%=\"f_clock_mhz=80,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=2,data_tseg1=14,data_tseg2=5,data_sjw=5\"\n");
+            fprintf(stdout, "   250kbps@80.0%%:1000kbps@80.0%%=\"f_clock_mhz=80,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=4,data_tseg1=15,data_tseg2=4,data_sjw=4\"\n");
+            fprintf(stdout, "   125kbps@80.0%%:1000kbps@80.0%%=\"f_clock_mhz=80,nom_brp=2,nom_tseg1=255,nom_tseg2=64,nom_sjw=64,data_brp=4,data_tseg1=15,data_tseg2=4,data_sjw=4\"\n");
             return 4;
         }
         else {
             fprintf(stdout, "Bitrates - CAN FD without Bit-rate Switching (BRS):\n");
-            fprintf(stdout, "  1000kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16\"\n");
-            fprintf(stdout, "   500kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32\"\n");
-            fprintf(stdout, "   250kbps@80.0%%=\"f_clock=80000000,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64\"\n");
-            fprintf(stdout, "   125kbps@80.0%%=\"f_clock=80000000,nom_brp=2,nom_tseg1=255,nom_tseg2=64,nom_sjw=64\"\n");
+            fprintf(stdout, "  1000kbps@80.0%%=\"f_clock_mhz=80,nom_brp=1,nom_tseg1=63,nom_tseg2=16,nom_sjw=16\"\n");
+            fprintf(stdout, "   500kbps@80.0%%=\"f_clock_mhz=80,nom_brp=1,nom_tseg1=127,nom_tseg2=32,nom_sjw=32\"\n");
+            fprintf(stdout, "   250kbps@80.0%%=\"f_clock_mhz=80,nom_brp=1,nom_tseg1=255,nom_tseg2=64,nom_sjw=64\"\n");
+            fprintf(stdout, "   125kbps@80.0%%=\"f_clock_mhz=80,nom_brp=2,nom_tseg1=255,nom_tseg2=64,nom_sjw=64\"\n");
             return 4;
         }
     }
@@ -1727,6 +1727,35 @@ static void usage(FILE *stream, const char *program)
     fprintf(stream, " -T, --test-boards             list all available CAN interfaces and exit\n");
     fprintf(stream, " -h, --help                    display this help screen and exit\n");
     fprintf(stream, "     --version                 show version information and exit\n");
+#if (0)
+    {
+        fprintf(stream, "Arguments:\n");
+        fprintf(stream, "  <id>           CAN identifier (11-bit or 29-bit)\n");
+        fprintf(stream, "  <interface>    CAN interface board (list all with /LIST)\n");
+        fprintf(stream, "  <baudrate>     CAN baud rate index (default=3):\n");
+        fprintf(stream, "                 0 = 1000 kbps\n");
+        fprintf(stream, "                 1 = 800 kbps\n");
+        fprintf(stream, "                 2 = 500 kbps\n");
+        fprintf(stream, "                 3 = 250 kbps\n");
+        fprintf(stream, "                 4 = 125 kbps\n");
+        fprintf(stream, "                 5 = 100 kbps\n");
+        fprintf(stream, "                 6 = 50 kbps\n");
+        fprintf(stream, "                 7 = 20 kbps\n");
+        fprintf(stream, "                 8 = 10 kbps\n");
+        fprintf(stream, "  <bitrate>      comma-separated key/value list:\n");
+        fprintf(stream, "                 f_clock=<value>      frequency in Hz or\n");
+        fprintf(stream, "                 f_clock_mhz=<value>  frequency in MHz\n");
+        fprintf(stream, "                 nom_brp=<value>      bit-rate prescaler (nominal)\n");
+        fprintf(stream, "                 nom_tseg1=<value>    time segment 1 (nominal)\n");
+        fprintf(stream, "                 nom_tseg2=<value>    time segment 2 (nominal)\n");
+        fprintf(stream, "                 nom_sjw=<value>      sync. jump width (nominal)\n");
+        fprintf(stream, "                 nom_sam=<value>      sampling (only SJA1000)\n");
+        fprintf(stream, "                 data_brp=<value>     bit-rate prescaler (FD data)\n");
+        fprintf(stream, "                 data_tseg1=<value>   time segment 1 (FD data)\n");
+        fprintf(stream, "                 data_tseg2=<value>   time segment 2 (FD data)\n");
+        fprintf(stream, "                 data_sjw=<value>     sync. jump width (FD data).\n");
+    }
+#endif
     fprintf(stream, "Hazard note:\n");
     fprintf(stream, "  If you connect your CAN device to a real CAN network when using this program,\n");
     fprintf(stream, "  you might damage your application.\n");

@@ -9,5 +9,7 @@ Utilities/Driver
 Utilities/Binaries
 Utilities/can_moni/can_moni
 Utilities/can_test/can_test
+Utilities/can_send/can_send
 Utilities/can_moni/build_no.h
 Utilities/can_test/build_no.h
+Utilities/can_send/build_no.h
