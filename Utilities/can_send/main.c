@@ -965,7 +965,7 @@ static int parse_msg_fd(const char *str, TPCANMsgFD *msg, uint32_t *cnt, uint32_
         }
         /* map CAN FD flags */
         char flags = CHR2HEX(*ptr);
-        if ((flags & ~(CANFD_BRS | CANFD_ESI)) != CANFD_FDF) {
+        if ((flags < CANFD_FDF || flags > (CANFD_FDF | CANFD_BRS | CANFD_ESI)) {
             return -1;
         }
         msg->MSGTYPE |= (flags & CANFD_FDF) ? PCAN_MESSAGE_FD : 0;
