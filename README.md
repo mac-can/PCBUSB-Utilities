@@ -26,7 +26,7 @@ _Note: These utilities can also be build and used on Linux with PEAK's chardev d
 ### can_send
 
 `can_send` is a command line tool to send CAN messages that are entered at the program prompt.
-The syntax is taken from the Linux SocketCAN utility [can_utils\cansend](https://github.com/linux-can/can-utils/tree/master).
+The syntax is taken from the Linux SocketCAN utility [can_utils/cansend](https://github.com/linux-can/can-utils/tree/master).
 
 Type `can_send --help` to display all program options.
 
