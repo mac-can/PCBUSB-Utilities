@@ -1078,7 +1078,7 @@ static void usage(FILE *stream, const char *program)
 {
     fprintf(stdout, "%s\n%s\n\n%s\n\n", APPLICATION, COPYRIGHT, WARRANTY);
     fprintf(stream, "Usage: %s <interface> [<option>...]\n", program);
-    fprintf(stream, "Options for receiver test (default):\n");
+    fprintf(stream, "Options:\n");
     fprintf(stream, " -m, --mode=(CCF|FDF[+BRS])    CAN operation mode: CAN CC or CAN FD\n");
     fprintf(stream, " -b, --baudrate=<baudrate>     CAN bit-timing in kbps (default=250)\n");
     fprintf(stream, "     --bitrate=<bit-rate>      CAN bit-rate settings (as key/value list)\n");
