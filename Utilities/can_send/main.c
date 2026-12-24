@@ -6,7 +6,7 @@
  *
  *  copyright :  (c) 2025-2026 by UV Software, Berlin
  *
- *  revision  :  $Rev: 2237 $
+ *  revision  :  $Rev: 2238 $
  * 
  *  author(s) :  Uwe Vogt, UV Software
  *
