@@ -75,7 +75,7 @@ static const char LICENSE[]     = "This program is freeware without any warranty
 #else
 static const char WARRANTY[]    = "This program comes with ABSOLUTELY NO WARRANTY!\n\n" \
                                   "This is free software, and you are welcome to redistribute it\n" \
-                                  "under certain conditions; type `can_test --version' for details.";
+                                  "under certain conditions; type `can_send --version' for details.";
 static const char LICENSE[]     = "This program is free software; you can redistribute it and/or modify\n" \
                                   "it under the terms of the GNU General Public License as published by\n" \
                                   "the Free Software Foundation; either version 2 of the License, or\n" \
@@ -448,7 +448,7 @@ int main(int argc, char *argv[])
         fprintf(stderr, "%s: illegal combination of options `--mode' (m) and `--bitrate'\n", basename(argv[0]));
         return EXIT_FAILURE;
     }
-    /* CAN Tester for PCAN-USB interfaces */
+    /* CAN Sender for PCAN-USB interfaces */
     fprintf(stdout, "%s\n%s\n\n%s\n\n", APPLICATION, COPYRIGHT, WARRANTY);
     /* - show operation mode and bit-rate settings */
     if (verbose) {
