@@ -24,26 +24,31 @@ all:
 	$(MAKE) -C can_test $@
 	$(MAKE) -C can_moni $@
 	$(MAKE) -C can_send $@
+	$(MAKE) -C can_port $@
 
 clean:
 	$(MAKE) -C can_test $@
 	$(MAKE) -C can_moni $@
 	$(MAKE) -C can_send $@
+	$(MAKE) -C can_port $@
 
 pristine:
 	$(MAKE) -C can_test $@
 	$(MAKE) -C can_moni $@
 	$(MAKE) -C can_send $@
+	$(MAKE) -C can_port $@
 
 install:
 #	$(MAKE) -C can_test $@
 #	$(MAKE) -C can_moni $@
 #	$(MAKE) -C can_send $@
+#	$(MAKE) -C can_port $@
 
 check:
 	$(MAKE) -C can_test $@ 2> checker_test.txt
 	$(MAKE) -C can_moni $@ 2> checker_moni.txt
 	$(MAKE) -C can_send $@ 2> checker_send.txt
+	$(MAKE) -C can_port $@ 2> checker_port.txt
 
 build_no:
 	@./build_no.sh
